@@ -2257,29 +2257,42 @@ function groupJourneyChart(start, now, toward) {
     { label: 'Dónde está', value: oralOn100(now) },
     { label: 'Para dónde va', value: oralOn100(toward) }
   ];
-  const W = 720, H = 300, L = 72, R = 72, T = 42, B = 58;
+  const W = 720, H = 340, L = 64, R = 28, T = 52, B = 56;
   const iw = W - L - R, ih = H - T - B;
-  const y = v => T + ih - (v / 100) * ih;
-  const x = i => L + i * (iw / 2);
-  const grid = [0, 20, 40, 60, 80, 100].map(g => {
+  const vals = pts.map(p => p.value);
+  const lo = Math.max(0, Math.floor(Math.min.apply(null, vals) / 5) * 5 - 10);
+  const hi = 100;
+  const span = hi - lo || 1;
+  const step = span <= 30 ? 5 : span <= 50 ? 10 : 20;
+  const y = v => T + ih - ((v - lo) / span) * ih;
+  const x = i => L + (i * iw / 2);
+  const ticks = [];
+  for (let g = lo; g <= hi; g += step) ticks.push(g);
+  if (ticks[ticks.length - 1] !== hi) ticks.push(hi);
+  const grid = ticks.map(g => {
     const gy = y(g);
     return '<line x1="'+L+'" y1="'+gy+'" x2="'+(W - R)+'" y2="'+gy+'" stroke="#E5E0F0"/>'+
       '<text x="'+(L - 10)+'" y="'+(gy + 4)+'" text-anchor="end" font-size="13" fill="#64748B">'+g+'</text>';
   }).join('');
-  const solid = '<polyline fill="none" stroke="#7C3AED" stroke-width="4" points="'+x(0)+','+y(pts[0].value)+' '+x(1)+','+y(pts[1].value)+'"/>';
-  const dash = '<polyline fill="none" stroke="#7C3AED" stroke-width="4" stroke-dasharray="10 8" points="'+x(1)+','+y(pts[1].value)+' '+x(2)+','+y(pts[2].value)+'"/>';
+  const area = '<polygon points="'+x(0)+','+y(lo)+' '+pts.map((p, i) => x(i)+','+y(p.value)).join(' ')+' '+x(2)+','+y(lo)+'" fill="#7C3AED" opacity="0.14"/>';
+  const solid = '<polyline fill="none" stroke="#7C3AED" stroke-width="5" points="'+x(0)+','+y(pts[0].value)+' '+x(1)+','+y(pts[1].value)+'"/>';
+  const dash = '<polyline fill="none" stroke="#7C3AED" stroke-width="5" stroke-dasharray="10 8" points="'+x(1)+','+y(pts[1].value)+' '+x(2)+','+y(pts[2].value)+'"/>';
+  const lifts = [1, 2].map(i => {
+    const d = Math.round(pts[i].value - pts[i - 1].value);
+    const mx = (x(i - 1) + x(i)) / 2;
+    const my = Math.min(y(pts[i - 1].value), y(pts[i].value)) - 16;
+    return '<text x="'+mx+'" y="'+my+'" text-anchor="middle" font-size="16" font-weight="700" fill="#5B0FA8">'+(d > 0 ? '+' : '')+d+'</text>';
+  }).join('');
   const dots = pts.map((p, i) => {
     const cx = x(i), cy = y(p.value);
-    const tx = i === 0 ? cx + 14 : i === 2 ? cx - 14 : cx;
-    const anchor = i === 0 ? 'start' : i === 2 ? 'end' : 'middle';
     const circle = i === 2
-      ? '<circle cx="'+cx+'" cy="'+cy+'" r="7" fill="#F5EFFC" stroke="#7C3AED" stroke-width="3" stroke-dasharray="3 2"/>'
-      : '<circle cx="'+cx+'" cy="'+cy+'" r="7" fill="#fff" stroke="#5B0FA8" stroke-width="3"/>';
+      ? '<circle cx="'+cx+'" cy="'+cy+'" r="8" fill="#F5EFFC" stroke="#7C3AED" stroke-width="3" stroke-dasharray="3 2"/>'
+      : '<circle cx="'+cx+'" cy="'+cy+'" r="8" fill="#fff" stroke="#5B0FA8" stroke-width="3"/>';
     const label = String(Math.round(p.value));
-    const num = '<text x="'+tx+'" y="'+(cy - (i === 1 ? 16 : 8))+'" text-anchor="'+anchor+'" font-size="18" font-weight="700" fill="#5B0FA8">'+label+'</text>';
-    return circle + num + '<text x="'+cx+'" y="'+(H - 18)+'" text-anchor="middle" font-size="13" fill="#1F2937">'+p.label+'</text>';
+    const num = '<text x="'+cx+'" y="'+(cy + 28)+'" text-anchor="middle" font-size="22" font-weight="700" fill="#5B0FA8">'+label+'</text>';
+    return circle + num + '<text x="'+cx+'" y="'+(H - 16)+'" text-anchor="middle" font-size="14" fill="#1F2937">'+p.label+'</text>';
   }).join('');
-  return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Grupo sobre 100: de dónde viene '+pts[0].value+', dónde está '+pts[1].value+', proyección '+pts[2].value+'">'+grid+solid+dash+dots+'</svg>';
+  return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Grupo sobre 100: de dónde viene '+pts[0].value+', dónde está '+pts[1].value+', proyección '+pts[2].value+'">'+grid+area+solid+dash+lifts+dots+'</svg>';
 }
 function groupBandDistributionChart(rows) {
   const order = ['A1', 'A2', 'B1', 'B2'];
@@ -2297,7 +2310,6 @@ function groupBandDistributionChart(rows) {
 }
 function executiveReportView() {
   const rows = groupCohortRows();
-  const avg = groupOralAverages(rows);
   const anyFinal = students.some(s => s.home !== 'privado' && finalRecord(s));
   const h = groupHeadline100(rows);
   const up = rows.filter(r => r.gain > 0).length;
@@ -2342,7 +2354,6 @@ function executiveReportView() {
     '<div class="hc next"><span>Para dónde va</span><b>'+h.toward+'</b><small>sobre 100 · proyección grupal</small></div>'+
     '</section>'+
     '<h2>Resumen ejecutivo</h2><ul class="plan">'+bullets.map(t => '<li>'+esc(t)+'</li>').join('')+'</ul>'+
-    '<h2>Trayectoria del grupo</h2><div class="chart">'+groupJourneyChart(avg.start, avg.now, avg.toward)+'</div><p class="fine">'+esc(h.start+' → '+h.now+' → '+h.toward+' sobre 100.')+'</p>'+
     '<h2>Distribución por bandas</h2><div class="chart">'+groupBandDistributionChart(rows)+'</div>'+
     '<h2>KPI del oral · promedio del grupo</h2><div class="chart">'+barChart(kpiAvg, 5)+'</div>'+
     '<h2>Proyección grupal</h2><p>'+esc(projText)+'</p>'+
