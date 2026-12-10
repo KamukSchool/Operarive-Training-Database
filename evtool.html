@@ -3293,7 +3293,7 @@ function snapshot() {
     startNote: ed.startNote,
     pdfs: ed.pdfs.slice(),
     audio: ed.audio,
-    video: ed.video,
+    video: ed.video ? { name: ed.video.name || '', type: ed.video.type || '', fileId: ed.video.fileId || '', url: ed.video.url || '', saved: !!ed.video.saved } : null,
     mean: mean,
     grade: gradeByScore(s, ed.scores, mean, ed.startScore)
   };
@@ -3318,7 +3318,6 @@ function clearSheet() {
   ed.draft = '';
   ed.pdfs = [];
   ed.audio = null;
-  ed.video = null;
   ed.editingId = null;
   ed.fresh = false;
   ed.isFinal = false;
@@ -3854,7 +3853,9 @@ hydrateKamuk().then(function () {
   storeReady = true;
   return showCurrentVideo();
 }).then(function () {
-  reviveAll();
+  return reviveAll();
+}).then(function () {
+  render();
 });
 </script>
 </body>
