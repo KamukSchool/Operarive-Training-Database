@@ -459,35 +459,6 @@
   .c-b1 { background: #E4D4FF; color: #5B0FA8; }
   .c-b2 { background: var(--grad); color: #fff; }
   .c-b2p { background: linear-gradient(90deg,#C2410C,#F59E0B); color: #fff; }
-  .informe.exec-read h2 { margin-top: 36px; }
-  .informe.exec-read .read-bands { display: grid; gap: 12px; margin: 14px 0; }
-  .informe.exec-read .read-band { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; color: var(--ink); box-shadow: none; }
-  .informe.exec-read .read-band em { font-style: normal; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-  .informe.exec-read .read-band h3 { margin: 2px 0 0; color: var(--ink); font-size: 20px; }
-  .informe.exec-read .read-band p { color: var(--ink); font-size: 15px; line-height: 1.55; margin: 8px 0 0; }
-  .informe.exec-read .pinq { display: inline-block; margin-top: 10px; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #ede9fe; color: #5b21b6; }
-  .informe.exec-read .pinq.later { background: #ffedd5; color: #9a3412; }
-  .informe.exec-read .pinq.quiet { background: #f5f5f4; color: #57534e; }
-  .informe.exec-read ul.names { list-style: none; margin: 10px 0 0; padding: 0; }
-  .informe.exec-read ul.names li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
-  .informe.exec-read .kpi-cards { display: grid; gap: 10px; }
-  .informe.exec-read .kpi-cards article { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
-  .informe.exec-read .kpi-cards .top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
-  .informe.exec-read .kpi-cards .top em { font-style: normal; font-weight: 700; color: var(--blue-d); }
-  .informe.exec-read .fine { color: var(--muted); font-size: 14px; }
-  .informe.exec-read .ctable tr.part { background: #fafaf9; }
-  .informe.exec-read .ctable tr.now { background: #f5f3ff; }
-  .informe.exec-read .ctable tr.later { background: #fff7ed; }
-  .informe.exec-read .ctable tr.now td,
-  .informe.exec-read .ctable tr.later td,
-  .informe.exec-read .ctable tr.now td.lv,
-  .informe.exec-read .ctable tr.later td.lv,
-  .informe.exec-read .ctable tr.now td.lv span,
-  .informe.exec-read .ctable tr.later td.lv span { color: var(--ink); background: transparent; border-top-color: var(--line); }
-  .informe.exec-read .ctable td.lv .pin,
-  .informe.exec-read .ctable td.lv .pin.now { background: #ede9fe; color: #5b21b6; }
-  .informe.exec-read .ctable td.lv .pin.later { background: #ffedd5; color: #9a3412; }
-  .informe.exec-read .ctable td.lv .pin.quiet { background: #f5f5f4; color: #57534e; }
 </style>
 </head>
 <body>
@@ -2575,134 +2546,55 @@ function executiveReportView() {
   const rows = groupCohortRows();
   const anyFinal = students.some(s => s.home !== 'privado' && finalRecord(s));
   const h = groupHeadline100(rows);
-  const avg = groupOralAverages(rows);
-  const order = ['A1', 'A2', 'B1', 'B2'];
-  const meta = {
-    A1: ['Hasta 10', 'A1 · Acceso', 'Dice palabras y frases muy cortas si le dan tiempo.'],
-    A2: ['De 11 a 15', 'A2 · Plataforma', 'Dice frases cortas y se le entiende.'],
-    B1: ['De 16 a 20', 'B1 · Umbral', 'Cuenta algo completo, seguido, sin que haya que ayudarle en cada frase.'],
-    B2: ['De 21 a 25', 'B2 · Avanzado', 'Sostiene el detalle de lo que dice.']
-  };
-  const joinEs = list => !list.length ? '' : list.length === 1 ? list[0] : list.length === 2 ? list[0]+' y '+list[1] : list.slice(0, -1).join(', ')+' y '+list[list.length - 1];
-  const one = n => { const v = Math.round(Number(n) * 10) / 10; return v % 1 === 0 ? String(v) : v.toFixed(1); };
-  const sorted = band => rows.filter(r => r.band === band).sort((a, b) => b.close - a.close || a.name.localeCompare(b.name, 'es'));
-  const counts = key => order.map(b => rows.filter(r => r[key] === b).length);
-  const startC = counts('startBand');
-  const nowC = counts('band');
-  const majority = order.reduce((best, b, i) => nowC[i] > nowC[best] ? i : best, 0);
-  const moveLine = r => {
-    let line = String(r.close);
-    if (r.gain > 0) line += ' · venía de '+r.start+(r.startBand !== r.band ? ', salió de '+r.startBand : '');
-    else if (r.gain < 0) line += ' · venía de '+r.start+(r.startBand !== r.band ? ', salió de '+r.startBand : '');
-    else line += ' · se sostuvo';
-    if (r.close >= 24) line += ' · techo';
-    if (r.next) line += ' · a un punto de '+r.next;
-    return line;
-  };
-  const bandCards = order.map((b, i) => {
-    const list = sorted(b);
-    const pin = !list.length
-      ? '<span class="pinq quiet">Nadie del grupo</span>'
-      : (i === majority ? '<span class="pinq">Aquí está el grupo · '+list.length+'</span>' : '<span class="pinq">Aquí siguen '+list.length+'</span>');
-    let extra = '';
-    if (b === 'A2' && list.length && list.every(r => r.close === 15)) extra = ' Con un punto más, 16, empiezan B1.';
-    if (b === 'B2' && list.some(r => r.close >= 24)) extra = ' Quien ya tiene 24 o 25 está en el techo de esta prueba. Ese tramo se lee como el inicio de C1, porque la suma no pasa de 25.';
-    const names = list.length ? '<ul class="names">'+list.map(r => '<li><b>'+esc(r.name)+'</b><span>'+esc(moveLine(r))+'</span></li>').join('')+'</ul>' : '';
-    return '<article class="read-band"><em>'+meta[b][0]+'</em><h3>'+meta[b][1]+'</h3><p>'+esc(meta[b][2]+extra)+'</p>'+pin+names+'</article>';
-  }).join('');
-  const countPhrase = arr => order.map((b, i) => arr[i] ? arr[i]+' en '+b : '').filter(Boolean).join(', ');
   const up = rows.filter(r => r.gain > 0).length;
-  const heldN = rows.filter(r => r.gain === 0).length;
-  const downRows = rows.filter(r => r.gain < 0);
-  const fine = 'Al inicio: '+countPhrase(startC)+'. Hoy: '+countPhrase(nowC)+'. '+up+' subieron de número, '+heldN+' sostuvieron el suyo'+(downRows.length ? ', y '+joinEs(downRows.map(r => r.name))+(downRows.length === 1 ? ' bajó' : ' bajaron')+' de número' : '')+'.';
-  const ceiling = rows.filter(r => r.close >= 24).sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  const cefrRows = CEFR.map(r => {
-    const idx = order.indexOf(r[0]);
-    const n = idx >= 0 ? nowC[idx] : 0;
-    let cls = '';
-    let pin = '';
-    if (r[0] === 'C2') pin = '<b class="pin quiet">Fuera del horizonte de este año</b>';
-    else if (r[0] === 'C1') {
-      cls = ceiling.length ? ' class="later"' : '';
-      pin = ceiling.length ? '<b class="pin later">Hacia aquí va quien ya está en 24 o 25</b>' : '<b class="pin quiet">Todavía no</b>';
-    } else if (!n) pin = '<b class="pin quiet">El grupo ya no está aquí</b>';
-    else if (order[majority] === r[0]) {
-      cls = ' class="now"';
-      pin = '<b class="pin now">Aquí está el grupo · '+n+'</b>';
-    } else {
-      cls = ' class="part"';
-      pin = '<b class="pin">Aquí siguen '+n+'</b>';
-    }
-    return '<tr'+cls+'><td class="lv">'+r[0]+'<span>'+esc(r[1])+'</span>'+pin+'</td>'+[2, 3, 4, 5, 6].map(i => '<td>'+esc(r[i])+'</td>').join('')+'</tr>';
-  }).join('');
-  const b1 = sorted('B1');
-  const lowBand = rows.filter(r => r.band === 'A1' || r.band === 'A2').sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  const projCards = [];
-  if (lowBand.length) {
-    const lines = lowBand.map(r => r.name+' queda proyectado en '+r.toward+' de 25, '+bandOfReport(r.toward)).join('. ');
-    projCards.push('<article class="read-band"><em>Siguiente medición</em><h3>El tramo bajo se mueve</h3><p>'+esc(lines+'.')+'</p><span class="pinq later">Hacia la banda siguiente</span></article>');
-  }
-  if (b1.length) {
-    const lines = b1.map(r => r.name+', en '+r.close+', queda en '+r.toward+' · '+bandOfReport(r.toward)).join('. ');
-    const dests = b1.map(r => bandOfReport(r.toward)).filter((v, i, a) => a.indexOf(v) === i);
-    projCards.push('<article class="read-band"><em>Siguiente medición</em><h3>B1 se mueve de banda</h3><p>'+esc(lines+'.')+'</p><span class="pinq later">Hacia '+(dests.length === 1 ? esc(dests[0]) : 'la banda de cada proyección')+'</span></article>');
-  }
-  const b2 = sorted('B2');
-  if (b2.length) {
-    const top = b2.filter(r => r.close >= 24);
-    const rest = b2.filter(r => r.close < 24);
-    let p = '';
-    if (top.length) p += joinEs(top.map(r => r.name))+(top.length === 1 ? ' ya está en el techo y se nombra C1. ' : ' ya están en el techo y se nombran C1. ');
-    if (rest.length) p += joinEs(rest.map(r => r.name))+(rest.length === 1 ? ' sigue dentro de B2. ' : ' siguen dentro de B2. ');
-    p += 'El promedio del grupo, '+h.toward+' sobre 100, sale de esa suma. El centro sigue en B2.';
-    projCards.push('<article class="read-band"><em>Siguiente medición</em><h3>B2 se aprieta contra el 25</h3><p>'+esc(p)+'</p><span class="pinq">El centro del grupo sigue en B2</span></article>');
-  }
-  const kpiKeys = [['Ideas', 'ideas'], ['Estructura', 'estructura'], ['Recuperación', 'recuperacion'], ['Resolución', 'resolucion'], ['Respuesta', 'respuesta']];
+  const mismaBanda = (a, b) => (a === 'B2+' ? 'B2' : a) === (b === 'B2+' ? 'B2' : b);
+  const jumped = rows.filter(r => r.gain > 0 && !mismaBanda(r.startBand, r.band)).length;
+  const held = rows.filter(r => r.gain === 0).length;
+  const near = rows.filter(r => r.next).map(r => r.name.split(' ').slice(0, 2).join(' ')+', a un punto de '+r.next);
+  const topNow = rows.filter(r => r.close >= 24);
+  const kpiKeys = [
+    ['Ideas', 'ideas'],
+    ['Estructura', 'estructura'],
+    ['Recuperación', 'recuperacion'],
+    ['Resolución', 'resolucion'],
+    ['Respuesta', 'respuesta']
+  ];
   const kpiAvg = kpiKeys.map(pair => {
-    const vals = rows.map(r => r[pair[1]]).filter(n => !isNaN(n));
-    const mean = vals.reduce((a, n) => a + n, 0) / (vals.length || 1);
+    const mean = rows.reduce((a, r) => a + (isNaN(r[pair[1]]) ? 0 : r[pair[1]]), 0) / (rows.length || 1);
     return [pair[0], Math.round(mean * 10) / 10];
   });
-  const kpiHtml = kpiAvg.map(row => {
-    const oral = ORAL.find(c => c.name === row[0]);
-    const reached = Math.max(1, Math.min(5, Math.floor(row[1])));
-    const here = oral.levels[reached - 1].replace(/\.$/, '');
-    const nxt = reached < 5 ? oral.levels[reached].replace(/\.$/, '') : '';
-    const text = nxt
-      ? 'El '+reached+' es '+here+'. El '+(reached + 1)+', la expectativa, es '+nxt.charAt(0).toLowerCase()+nxt.slice(1)+'.'
-      : 'El grupo ya está en el 5: '+here+'.';
-    return '<article><div class="top"><b>'+esc(row[0])+'</b><em>'+one(row[1])+' de 5</em></div><p>'+esc(text)+'</p></article>';
-  }).join('');
-  const floor = kpiAvg.slice().sort((a, b) => a[1] - b[1]);
-  const lowNames = floor.filter(x => x[1] === floor[0][1]).map(x => x[0]);
-  const lowVerb = lowNames.length > 1 ? 'dejen' : 'deje';
-  const mid = b2.filter(r => r.close < 24);
-  const edge = b1.filter(r => r.close === 20);
-  const back = b1.filter(r => r.gain < 0);
-  const year = [];
-  year.push('En cuatro meses el oral del grupo pasó de '+one(avg.start)+' a '+one(avg.now)+' sobre 25, de '+h.start+' a '+h.now+' sobre 100. Ese ritmo, sostenido doce meses, no cabe entero en el número, porque la prueba se acaba en 25'+(ceiling.length ? ' y '+ceiling.length+(ceiling.length === 1 ? ' estudiante ya está' : ' estudiantes ya están')+' en 24 o 25' : '')+'. El '+h.toward+' es la siguiente medición si cada quien repite su propio paso. El año se juzga por la banda en la que cada quien puede trabajar.');
-  if (ceiling.length) year.push('De quien ya está en 24 o 25 se espera un año de C1, aunque la suma siga diciendo 25. En la práctica eso es hablar de su plan con fluidez, unir lo que dice a lo que acaba de decir el otro y cerrar con una conclusión. '+joinEs(ceiling.map(r => r.name))+(ceiling.length === 1 ? ' entra' : ' entran')+' en ese trabajo desde el primer mes.');
-  if (mid.length) year.push('De quien ya está en B2, por debajo de 24, se espera que la banda quede asentada: un plan con detalle, una opinión que se sostiene dentro de la conversación, y las ventajas y los inconvenientes de lo que propone. '+joinEs(mid.map(r => r.name))+(mid.length === 1 ? ' es ese centro. ' : ' son ese centro. ')+'El número sube poco. Lo que tiene que verse es que el detalle ya no se cae cuando la pregunta aprieta.');
-  if (b1.length) year.push('De los '+b1.length+' que siguen en B1 se espera que entren en B2 y se queden. '+(edge.length ? joinEs(edge.map(r => r.name))+(edge.length === 1 ? ' está' : ' están')+' en 20: un punto cambia la letra. ' : '')+(back.length ? joinEs(back.map(r => r.name))+(back.length === 1 ? ' ya había llegado más arriba y volvió. El año empieza por devolverle esa banda. ' : ' ya habían llegado más arriba y volvieron. El año empieza por devolverles esa banda. ') : '')+'El trabajo de grupo que abre esa puerta es '+joinEs(lowNames)+', hoy en '+one(floor[0][1])+' de 5.');
-  if (lowBand.length) year.push('De '+joinEs(lowBand.map(r => r.name))+' se espera más que el cruce de letra. '+(lowBand.every(r => r.close === 15) ? 'Están en 15, a un punto de B1. ' : '')+'En doce meses tienen que poder contar algo completo sin ayuda en cada frase, y quedarse en la banda siguiente con margen.');
-  year.push('Al cierre de ese año el grupo se espera asentado en B2'+(ceiling.length ? ', con el tramo alto trabajando ya como C1' : '')+(lowBand.length ? ', y con '+joinEs(lowBand.map(r => r.name.split(' ')[0]))+' estables en la banda siguiente' : '')+'. No se espera C2, ni un promedio de 100 en esta prueba. Lo que sí se puede exigir, si el ritmo de estos cuatro meses continúa, es que nadie siga por debajo de B1 y que '+joinEs(lowNames)+' '+lowVerb+' de ser el piso del grupo.');
-  return '<article class="informe lit exec-read">'+
+  const floorKpi = kpiAvg.slice().sort((a, b) => a[1] - b[1])[0];
+  const bullets = [
+    rows.length+' estudiantes en el bloque 10.º A & B.',
+    'La misma prueba, sobre 100: '+h.start+' → '+h.now+' → '+h.toward+'.',
+    up+' subieron, '+jumped+' cambiaron de banda y '+held+' sostuvieron su nota.',
+    (near.length ? 'A un punto de la banda siguiente: '+near.join('; ')+'.' : 'Nadie queda a un solo punto de la banda siguiente.'),
+    (topNow.length ? topNow.length+' ya están en el tramo más alto de la prueba: '+topNow.map(r => r.name.split(' ')[0]).join(', ')+'.' : '')
+  ].filter(Boolean);
+  const plan = [
+    'Cerrar evaluaciones finales, reportes y videos pendientes antes de la entrega de notas.',
+    (near.length ? 'Sesión focal en quien está a un punto de la banda siguiente: '+near.map(r => r.split(',')[0]).join(', ')+'.' : 'Mantener el ritmo de evaluación hasta cerrar noviembre.'),
+    'Reforzar en grupo '+floorKpi[0]+' (promedio '+floorKpi[1]+'/5) y el otro KPI más bajo entre Estructura y Respuesta en las próximas conversaciones.',
+    'Sostener a quienes ya están en B2 y empujar la proyección grupal hacia '+h.toward+' sobre 100.',
+    (rows.some(r => r.gain < 0) ? 'Seguimiento cercano a quien bajó respecto al test de entrada.' : 'Consolidar a quien sostuvo su nota sin perder el avance del piloto.')
+  ];
+  const projText = 'En cuatro meses el grupo pasó de '+h.start+' a '+h.now+' sobre 100. Si cada estudiante sigue el ritmo de su medición, la proyección del grupo queda en '+h.toward+' sobre 100.';
+  return '<article class="informe lit">'+
     '<div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Informe ejecutivo</span><div class="share"><button type="button" class="edit" id="exec-back">Volver al reporte de grupo</button></div></div>'+
     '<div class="exec-bar"><h1>10.º A & B Kamuk</h1></div>'+
     '<p class="who">20 de julio al 24 de noviembre de 2026 · sobre 100 · '+rows.length+' estudiantes</p>'+
     '<section class="hero">'+
-    '<div class="hc"><span>De dónde viene</span><b>'+h.start+'</b><small>sobre 100 · '+one(avg.start)+' de 25 · test de entrada</small></div>'+
-    '<div class="hc"><span>Dónde está</span><b>'+h.now+'</b><small>sobre 100 · '+one(avg.now)+' de 25 · '+(anyFinal ? 'cierre' : '9 de noviembre')+'</small></div>'+
-    '<div class="hc next"><span>Siguiente medición</span><b>'+h.toward+'</b><small>sobre 100 · '+one(avg.toward)+' de 25 · si cada quien repite su paso</small></div>'+
+    '<div class="hc"><span>De dónde viene</span><b>'+h.start+'</b><small>sobre 100 · test de entrada</small></div>'+
+    '<div class="hc"><span>Dónde está</span><b>'+h.now+'</b><small>sobre 100 · '+(anyFinal ? 'cierre' : '9 de noviembre')+'</small></div>'+
+    '<div class="hc next"><span>Para dónde va</span><b>'+h.toward+'</b><small>sobre 100 · proyección grupal</small></div>'+
     '</section>'+
-    '<p>El '+h.toward+' sobre 100 no es el pronóstico de un año. Es el siguiente punto de la misma prueba.</p>'+
-    '<h2>Competencias generales</h2><p>Es el mismo cuadro de la ficha. La marca dice dónde está el grupo, no una sola persona.</p>'+
-    '<div class="twrap"><table class="ctable"><tr><th>Nivel</th><th>Comprensión auditiva</th><th>Comprensión de lectura</th><th>Interacción oral</th><th>Expresión oral</th><th>Expresión escrita</th></tr>'+cefrRows+'</table></div>'+
-    '<p class="fine">Escala global del Marco común europeo de referencia para las lenguas. Consejo de Europa, 2001, capítulo 3, cuadro 1.</p>'+
-    '<h2>Proyección, leída como las competencias</h2><p>La proyección corta mueve a las personas de banda. No dibuja otra barra.</p>'+
-    '<div class="read-bands">'+projCards.join('')+'</div>'+
-    '<h2>El oral del grupo, en la escala de 1 a 5</h2><p>Cinco competencias. El 5 es la expectativa de la prueba. El grupo ya trabaja el tramo alto. Lo que falta es la marca de arriba.</p>'+
-    '<div class="kpi-cards">'+kpiHtml+'</div>'+
+    '<h2>Resumen ejecutivo</h2><ul class="plan">'+bullets.map(t => '<li>'+esc(t)+'</li>').join('')+'</ul>'+
+    '<h2>Distribución por bandas</h2><div class="chart">'+groupBandDistributionChart(rows)+'</div>'+
+    '<h2>KPI del oral · promedio del grupo</h2><div class="chart">'+barChart(kpiAvg, 5)+'</div>'+
+    '<h2>Proyección grupal</h2><p>'+esc(projText)+'</p>'+
+    '<h2>Plan a seguir</h2><ol class="plan">'+plan.map(t => '<li><b>Paso</b> '+esc(t)+'</li>').join('')+'</ol>'+
+    '<h2>Dónde está cada uno</h2><p class="who">'+(anyFinal ? 'Al cierre del piloto.' : 'Medición del 9 de noviembre.')+'</p>'+
+    '<div class="scale">'+groupBandBlocks(rows, anyFinal)+'</div>'+
     '</article>';
 }
 function groupBandBlocks(rows, anyFinal) {
