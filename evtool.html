@@ -1082,6 +1082,7 @@ function attachBlob(item, id, rec) {
   if (id) item.fileId = id;
   item.url = URL.createObjectURL(rec.blob);
   item.type = item.type || rec.type || '';
+  item.saved = true;
   ensureRemote(item, rec.blob);
   return item;
 }
@@ -1446,7 +1447,12 @@ function applySheets() {
     ed.editingId = bag.editingId || null;
     ed.pdfs = bag.pdfs || [];
     ed.audio = bag.audio || null;
-    ed.video = bag.video || null;
+    const liveVideo = ed.video;
+    if (!(ed.videoBusy && liveVideo && liveVideo.fileId)) ed.video = bag.video || null;
+    if (liveVideo && ed.video && liveVideo.fileId && liveVideo.fileId === ed.video.fileId && liveVideo.url) {
+      ed.video.url = liveVideo.url;
+      if (liveVideo.saved) ed.video.saved = true;
+    }
   });
 }
 function mine() { return library[students[current].name] || []; }
@@ -1827,6 +1833,11 @@ function bindFiles() {
     edits[who].videoRemote = undefined;
     if (current === who) render();
     putBlob(rec.fileId, { name: f.name, type: f.type || '', blob: f }).then(function () {
+      return getBlob(rec.fileId);
+    }).then(function (saved) {
+      if (!saved || !saved.blob || saved.blob.size !== f.size) throw new Error('incomplete');
+      rec.saved = true;
+      edits[who].video = rec;
       edits[who].videoBusy = false;
       edits[who].videoStep = '';
       saveSheet(who);
@@ -2706,7 +2717,7 @@ function render() {
   const filesPart =
     '<h2>PDF</h2><div class="slot"><b>Documentos</b>'+ (pdfs || 'Ningún PDF en el informe.') +'<label class="filebtn">Subir PDF<input id="pdf" type="file" accept="application/pdf" multiple></label></div>'+
     '<h2>Audio</h2><div class="slot"><b>'+(ed.audio?esc(ed.audio.name):'Sin audio en el informe')+'</b>'+(ed.audio&&ed.audio.url?'<audio controls src="'+ed.audio.url+'"></audio>':'')+'<label class="filebtn">Subir audio<input id="audio-file" type="file" accept="audio/*"></label></div>'+
-    '<h2>Video</h2><div class="slot"><b>'+(vidSlot?esc(vidSlot.name):'Sin video en el informe')+'</b>'+(vidSlot&&vidSlot.url?'<video controls src="'+vidSlot.url+'"></video>':'')+(ed.videoBusy?'<p class="mean" id="video-save">'+(ed.videoStep||'Guardando el video…')+'</p>':(vidSlot&&!vidSlot.url&&vidSlot.fileId&&videoOpening?'<p class="mean">Cargando video…</p>':''))+(vidSlot?'<button type="button" class="edit" id="drop-video">Borrar video</button>':'')+'<label class="filebtn">Subir video<input id="video-file" type="file" accept="video/*"></label></div>'+
+    '<h2>Video</h2><div class="slot"><b>'+(vidSlot?esc(vidSlot.name):'Sin video en el informe')+'</b>'+(vidSlot&&vidSlot.url?'<video controls src="'+vidSlot.url+'"></video>':'')+(ed.videoBusy?'<p class="mean" id="video-save">'+(ed.videoStep||'Guardando el video…')+'</p>':(vidSlot&&vidSlot.url?'<p class="mean">Guardado.</p>':(vidSlot&&vidSlot.fileId&&videoOpening?'<p class="mean">Cargando video…</p>':'')))+(vidSlot?'<button type="button" class="edit" id="drop-video">Borrar video</button>':'')+'<label class="filebtn">Subir video<input id="video-file" type="file" accept="video/*"></label></div>'+
     ((ed.pdfs||[]).some(f => f.fileId) || (ed.audio && ed.audio.fileId) ? '<p class="mean">Guardado.</p>' : '');
   { const fc = form.querySelector('.ficha'); if (fc && !opened && viewMode === 'eval' && !informeOn && s.out !== '2026-07-20') fc.insertAdjacentHTML('afterend', '<section class="ficha-side"><div>'+obsPart+'</div><div>'+filesPart+'</div></section>'); }
   bindFiles();
