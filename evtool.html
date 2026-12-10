@@ -487,6 +487,7 @@
     </label>
     <button type="button" class="gen" id="go-students">Reporte de estudiante</button>
     <button type="button" class="edit" id="go-group" hidden>Reporte de grupo</button>
+    <button type="button" class="gen" id="go-people">Agregar persona</button>
     <button type="button" class="edit imp-open" id="go-import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>Importar estudiantes</button>
     <div class="stats" hidden>
       <div class="stat"><b id="stat-n">—</b><span>Estudiantes</span></div>
@@ -2699,6 +2700,96 @@ function putHold() {
   apply();
   requestAnimationFrame(() => { apply(); requestAnimationFrame(apply); });
 }
+let peopleOn = false;
+let people = [];
+let peopleDraft = null;
+const PEOPLE_ORAL = [
+  { id: 'ig', name: 'Ideas', min: 3, ask: ['Circle time. Tell the children what we are going to do today.', 'Tell a very short story about a lost crayon and how the class finds it.'] },
+  { id: 'st', name: 'Estructura', min: 3, ask: ['Give a two-step instruction: first wash your hands, then sit on the carpet.', 'Explain the morning in order: hello, song, story, play.'] },
+  { id: 'ra', name: 'Recuperación', min: 3, ask: ['You forget the word glue. Keep the line moving and get the word back.', 'A child says a word you do not catch. Ask again and continue.'] },
+  { id: 'ps', name: 'Resolución', min: 3, ask: ['Two children want the same toy. What do you say and what do you do?', 'The paint spills. Tell the class what happens next.'] },
+  { id: 'r', name: 'Respuesta', min: 3, ask: ['A child asks: Can I go to the bathroom?', 'A parent asks: How was my child today?'] }
+];
+const PEOPLE_EXPO = [
+  { id: 'pron', name: 'Pronunciación', min: 4, ask: 'Listen for the words a child must hear: sit, hands, line.' },
+  { id: 'ent', name: 'Entonación', min: 4, ask: 'The voice rises on the question and falls at the end.' },
+  { id: 'seg', name: 'Seguridad', min: 4, ask: 'She starts and finishes without a long freeze.' },
+  { id: 'del', name: 'Delivery', min: 4, ask: 'Opening, the activity, and a close.' },
+  { id: 'pal', name: 'Palabra', min: 4, ask: 'The word names the thing: glue, carpet, share.' },
+  { id: 'link', name: 'Linkers', min: 3, ask: 'Listen for first, then, and, but.' },
+  { id: 'ideas', name: 'Desarrollo de ideas', min: 4, ask: 'One example that finishes the idea.' },
+  { id: 'arg', name: 'Solidez del argumento', min: 4, ask: 'A reason and a next step.' }
+];
+function blankPerson() {
+  return { id: 'p' + Date.now().toString(36), name: '', role: 'Profesora de preescolar', project: 'privado', oral: {}, expo: {}, at: '' };
+}
+function peoplePips(key, value, max) {
+  let h = '';
+  for (let n = 1; n <= max; n++) h += '<button class="pip'+(Number(value)===n?' on':'')+'" type="button" data-person-k="'+key+'" data-n="'+n+'">'+n+'</button>';
+  return h;
+}
+function peopleScore(p) {
+  const oralMiss = PEOPLE_ORAL.filter(c => !(Number(p.oral[c.id]) >= 1));
+  const expoMiss = PEOPLE_EXPO.filter(c => !(Number(p.expo[c.id]) >= 1));
+  if (oralMiss.length || expoMiss.length) return { complete: false, oral: null, cumple: false, fail: oralMiss.concat(expoMiss).map(c => c.name) };
+  const oral = PEOPLE_ORAL.reduce((a, c) => a + Number(p.oral[c.id]), 0);
+  const fail = PEOPLE_ORAL.filter(c => Number(p.oral[c.id]) < c.min).concat(PEOPLE_EXPO.filter(c => Number(p.expo[c.id]) < c.min)).map(c => c.name);
+  return { complete: true, oral: oral, cumple: !fail.length, fail: fail };
+}
+function readPeopleForm() {
+  if (!peopleDraft) return null;
+  const name = document.getElementById('people-name');
+  const role = document.getElementById('people-role');
+  const proj = document.getElementById('people-project');
+  if (name) peopleDraft.name = name.value.trim();
+  if (role) peopleDraft.role = role.value.trim() || 'Profesora de preescolar';
+  if (proj) peopleDraft.project = proj.value;
+  return peopleDraft;
+}
+function savePeople() {
+  try {
+    localStorage.setItem('evtool-people-v1', JSON.stringify(people));
+    localStorage.setItem('evtool-people-at', new Date().toISOString());
+  } catch (e) {}
+  persistKamuk('EVTOOL-PEOPLE', people);
+}
+function loadPeople() {
+  try {
+    const local = JSON.parse(localStorage.getItem('evtool-people-v1') || '[]');
+    if (Array.isArray(local)) people = local;
+  } catch (e) {}
+  return readKamukRow('EVTOOL-PEOPLE').then(function (row) {
+    const remote = row && row.data;
+    const remoteAt = row && row.updated_at || '';
+    const localAt = localStorage.getItem('evtool-people-at') || '';
+    if (Array.isArray(remote) && (!people.length || remoteAt > localAt)) people = remote;
+  }).catch(function () {});
+}
+function peopleView() {
+  const list = people.map(p => '<button type="button" class="edit'+(peopleDraft && peopleDraft.id===p.id?' on':'')+'" data-person="'+esc(p.id)+'">'+esc(p.name || 'Sin nombre')+'</button>').join(' ');
+  const d = peopleDraft;
+  let form = '';
+  if (d) {
+    const sc = peopleScore(d);
+    const verdict = !sc.complete ? 'Incompleta. Faltan marcas, así que no hay total.' : (sc.cumple ? 'Cumple el puesto. Oral '+sc.oral+' de 25.' : 'No cumple el puesto. Oral '+sc.oral+' de 25. Por debajo del mínimo: '+sc.fail.join(', ')+'.');
+    const oralRows = PEOPLE_ORAL.map(c => '<div class="row"><div class="lab"><b>'+esc(c.name)+'</b><span>Mínimo '+c.min+' para el puesto.</span></div><div>'+c.ask.map(q => '<p>'+esc(q)+'</p>').join('')+'<div class="pips">'+peoplePips(c.id, d.oral[c.id], 5)+'</div></div></div>').join('');
+    const expoRows = PEOPLE_EXPO.map(c => '<div class="row"><div class="lab"><b>'+esc(c.name)+'</b><span>Mínimo '+c.min+' de 8.</span></div><div><p>'+esc(c.ask)+'</p><div class="pips">'+peoplePips(c.id, d.expo[c.id], 8)+'</div></div></div>').join('');
+    form = '<label class="proj">Nombre<input id="people-name" value="'+esc(d.name)+'" placeholder="Nombre de la profesora"></label>'+
+      '<label class="proj">Puesto<input id="people-role" value="'+esc(d.role)+'"></label>'+
+      '<label class="proj">Proyecto<select id="people-project">'+
+      '<option value="kamuk"'+(d.project==='kamuk'?' selected':'')+'>Kamuk</option>'+
+      '<option value="muni"'+(d.project==='muni'?' selected':'')+'>Municipalidad COR</option>'+
+      '<option value="privado"'+(d.project==='privado'?' selected':'')+'>Estudiante privado</option>'+
+      '</select></label>'+
+      '<p class="who" id="people-warn"></p>'+
+      '<h2>Oral · 1 a 5</h2>'+oralRows+
+      '<h2>Exposición · 1 a 8</h2>'+expoRows+
+      '<div class="note"><b>Resultado</b>'+esc(verdict)+'</div>'+
+      '<button type="button" class="gen" id="people-save">Guardar persona</button>';
+  }
+  return '<article class="informe"><div class="who"><div><h1>Personas</h1><p>Aparte de Kamuk. No entran al reporte del grupo.</p></div><div class="tools"><button type="button" class="gen" id="people-new">Ficha en blanco</button><button type="button" class="edit" id="people-back">Volver</button></div></div>'+
+    (list ? '<p>'+list+'</p>' : '')+form+'</article>';
+}
 function render() {
   const form = document.getElementById('form');
   takeHold();
@@ -2714,6 +2805,16 @@ function render() {
   const kamuk = project === 'kamuk';
   const privado = project === 'privado';
   if (stats) stats.hidden = !kamuk;
+  if (peopleOn) {
+    if (crumb) crumb.textContent = 'Personas · aparte de Kamuk';
+    if (stats) stats.hidden = true;
+    if (goStudents) goStudents.hidden = true;
+    if (goGroup) goGroup.hidden = true;
+    if (bodyEl) { bodyEl.classList.add('solo'); bodyEl.classList.remove('rail'); }
+    form.innerHTML = peopleView();
+    putHold();
+    return;
+  }
   if (crumb) crumb.textContent = kamuk ? '10.º A & B Kamuk · 20 de julio al 24 de noviembre de 2026' : (privado ? 'Estudiante privado' : (project === 'muni' ? 'Municipalidad COR' : 'Elige el proyecto'));
   if (!kamuk && !privado) {
     if (goStudents) goStudents.hidden = true;
@@ -3652,12 +3753,51 @@ document.getElementById('gate-form').addEventListener('submit', e => {
   render();
 });
 document.getElementById('project').addEventListener('change', e => {
+  peopleOn = false;
   project = e.target.value;
   if (project === 'kamuk') { groupOn = true; bandOn = ''; informeOn = false; execOn = false; openId = null; }
   if (project === 'privado') { groupOn = false; bandOn = ''; informeOn = false; openId = null; viewMode = 'eval'; }
   render();
 });
 document.body.addEventListener('click', e => {
+  if (e.target.closest('#go-people')) {
+    peopleOn = true;
+    if (!peopleDraft) peopleDraft = blankPerson();
+    render();
+    return;
+  }
+  if (e.target.closest('#people-back')) { peopleOn = false; render(); return; }
+  if (e.target.closest('#people-new')) { peopleDraft = blankPerson(); render(); return; }
+  const personBtn = e.target.closest('[data-person]');
+  if (personBtn) {
+    const found = people.find(p => p.id === personBtn.getAttribute('data-person'));
+    peopleDraft = found ? JSON.parse(JSON.stringify(found)) : blankPerson();
+    peopleOn = true;
+    render();
+    return;
+  }
+  const personPip = e.target.closest('[data-person-k]');
+  if (personPip && peopleDraft) {
+    readPeopleForm();
+    const key = personPip.getAttribute('data-person-k');
+    const n = Number(personPip.getAttribute('data-n'));
+    if (PEOPLE_ORAL.some(c => c.id === key)) peopleDraft.oral[key] = n;
+    else peopleDraft.expo[key] = n;
+    render();
+    return;
+  }
+  if (e.target.closest('#people-save')) {
+    const p = readPeopleForm();
+    const warn = document.getElementById('people-warn');
+    if (!p || !p.name) { if (warn) warn.textContent = 'Escribe el nombre.'; return; }
+    if (!p.at) p.at = new Date().toISOString();
+    const idx = people.findIndex(x => x.id === p.id);
+    if (idx >= 0) people[idx] = p; else people.push(p);
+    peopleDraft = p;
+    savePeople();
+    render();
+    return;
+  }
   const importBox = document.getElementById('import-box');
   if (e.target.closest('#go-import')) { importBox.showModal(); return; }
   if (e.target.closest('#import-close') || e.target === importBox) { importBox.close(); return; }
@@ -3942,6 +4082,8 @@ renderList();
 render();
 showCurrentVideo();
 hydrateKamuk().then(function () {
+  return loadPeople();
+}).then(function () {
   seedJuly();
   storeReady = true;
   return showCurrentVideo();
