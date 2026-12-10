@@ -193,6 +193,7 @@
   .msg { margin: 0; background: var(--bg); border-radius: 10px; padding: 8px 10px; font-size: 14px; line-height: 1.45; }
   .slot { border: 1px dashed #C9B8E8; border-radius: 10px; padding: 10px 12px; margin-top: 8px; color: var(--muted); font-size: 13px; }
   .slot b { display: block; color: var(--ink); font-size: 13px; }
+  .slot .edit { margin-top: 8px; }
   .gen { border: 0; background: var(--blue); color: #fff; border-radius: 999px; padding: 6px 12px; cursor: pointer; font-weight: 700; }
   .save { border: 1px solid var(--blue); background: #fff; color: var(--blue-d); border-radius: 999px; padding: 6px 12px; cursor: pointer; font-weight: 700; }
   .save.on { background: var(--blue); color: #fff; }
@@ -960,6 +961,42 @@ function putBlob(id, rec) {
     });
   });
 }
+function dropBlob(id) {
+  if (!id) return Promise.resolve();
+  return fileDb().then(function (db) {
+    return new Promise(function (resolve) {
+      const tx = db.transaction('files', 'readwrite');
+      tx.objectStore('files').delete(id);
+      tx.oncomplete = function () { resolve(); };
+      tx.onerror = function () { resolve(); };
+    });
+  }).catch(function () {});
+}
+function dropKamuk(id) {
+  return fetch(KAMUK_SUPA + '/rest/v1/kamuk_sessions?id=eq.' + encodeURIComponent(id), {
+    method: 'DELETE',
+    headers: { apikey: KAMUK_KEY, Authorization: 'Bearer ' + KAMUK_KEY, Prefer: 'return=minimal' }
+  }).then(function () {}).catch(function () {});
+}
+function forgetFile(file) {
+  if (!file) return Promise.resolve();
+  if (file.url && String(file.url).indexOf('blob:') === 0) {
+    try { URL.revokeObjectURL(file.url); } catch (e) {}
+  }
+  const id = file.fileId;
+  if (!id) return Promise.resolve();
+  return dropBlob(id).then(function () {
+    return readKamukRow('EVTOOL-FILE-' + id).then(function (row) {
+      const parts = row && row.data ? Number(row.data.parts) || 0 : 0;
+      const jobs = [dropKamuk('EVTOOL-FILE-' + id), persistKamuk('EVTOOL-FILE-' + id, { gone: true })];
+      for (let p = 0; p < parts; p++) {
+        jobs.push(dropKamuk('EVTOOL-FILE-' + id + '-' + p));
+        jobs.push(persistKamuk('EVTOOL-FILE-' + id + '-' + p, { gone: true }));
+      }
+      return Promise.all(jobs);
+    });
+  });
+}
 function getBlob(id) {
   return fileDb().then(function (db) {
     return new Promise(function (resolve, reject) {
@@ -1021,7 +1058,7 @@ function reviveOne(item) {
       return item;
     }
     return readKamukRow('EVTOOL-FILE-' + item.fileId).then(function (row) {
-      if (!row || !row.data) return item;
+      if (!row || !row.data || row.data.gone) return null;
       const done = function (blob) {
         return putBlob(item.fileId, { name: item.name, type: blob.type, blob: blob }).then(function () {
           item.url = URL.createObjectURL(blob);
@@ -2154,7 +2191,7 @@ function informeView(s) {
   const phone = String(PHONE[s.name] || '').replace(/\D/g, '');
   const vid = studentVideo(s);
   const vidHtml = vid
-    ? '<h2>Video</h2>'+(vid.url ? '<video controls src="'+vid.url+'"></video>' : '<p>'+esc(vid.name || 'Video')+'</p>')
+    ? '<h2>Video</h2>'+(vid.url ? '<video controls src="'+vid.url+'"></video>' : '<p>'+esc(vid.name || 'Video')+'</p>')+'<button type="button" class="edit" id="drop-video">Borrar video</button>'
     : '';
   const wa = 'https://wa.me/'+(phone ? phone : '')+'?text='+encodeURIComponent(shareText+(vid && vid.name ? '\n\nVideo: '+vid.name : ''));
   return '<article class="informe"><div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Informe de inglés</span><div class="share"><a class="edit" id="send-wa" href="'+wa+'" target="_blank" rel="noopener">WhatsApp</a><button type="button" class="edit" id="send-mail">Email</button><button type="button" class="edit" id="informe-back">Volver a la ficha</button></div></div>'+
@@ -2553,10 +2590,11 @@ function render() {
     '<h2>Observación</h2><div class="obs-box"><textarea id="obs" placeholder="Escribe una observación">'+esc(ed.draft || '')+'</textarea><button type="button" class="edit" id="send-obs">Guardar</button>'+(function () { const msgs = obsMessages(s); return msgs.length ? '<div class="msgs'+(msgs.length > 1 ? ' scroll' : '')+'">'+msgs.map(m => '<p class="msg"><b>'+esc(obsWhen(m.at))+'</b> '+esc(obsText(m))+'</p>').join('')+'</div>' : ''; })()+'</div>'+
     (s.note ? '<h2>Nota</h2><p class="obs">'+esc(s.note)+'</p>' : '')+
     '';
+  const vidSlot = ed.video || studentVideo(s);
   const filesPart =
     '<h2>PDF</h2><div class="slot"><b>Documentos</b>'+ (pdfs || 'Ningún PDF en el informe.') +'<label class="filebtn">Subir PDF<input id="pdf" type="file" accept="application/pdf" multiple></label></div>'+
     '<h2>Audio</h2><div class="slot"><b>'+(ed.audio?esc(ed.audio.name):'Sin audio en el informe')+'</b>'+(ed.audio&&ed.audio.url?'<audio controls src="'+ed.audio.url+'"></audio>':'')+'<label class="filebtn">Subir audio<input id="audio-file" type="file" accept="audio/*"></label></div>'+
-    '<h2>Video</h2><div class="slot"><b>'+(ed.video?esc(ed.video.name):'Sin video en el informe')+'</b>'+(ed.video&&ed.video.url?'<video controls src="'+ed.video.url+'"></video>':'')+'<label class="filebtn">Subir video<input id="video-file" type="file" accept="video/*"></label></div>'+
+    '<h2>Video</h2><div class="slot"><b>'+(vidSlot?esc(vidSlot.name):'Sin video en el informe')+'</b>'+(vidSlot&&vidSlot.url?'<video controls src="'+vidSlot.url+'"></video>':'')+(vidSlot?'<button type="button" class="edit" id="drop-video">Borrar video</button>':'')+'<label class="filebtn">Subir video<input id="video-file" type="file" accept="video/*"></label></div>'+
     ((ed.pdfs||[]).some(f => f.fileId) || (ed.audio && ed.audio.fileId) || (ed.video && ed.video.fileId) ? '<p class="mean">Guardado.</p>' : '');
   { const fc = form.querySelector('.ficha'); if (fc && !opened && viewMode === 'eval' && !informeOn && s.out !== '2026-07-20') fc.insertAdjacentHTML('afterend', '<section class="ficha-side"><div>'+obsPart+'</div><div>'+filesPart+'</div></section>'); }
   bindFiles();
@@ -3505,6 +3543,26 @@ document.body.addEventListener('click', e => {
     return;
   }
   if (e.target.id === 'gen') { generate(); return; }
+  if (e.target.id === 'drop-video') {
+    const s = students[current];
+    const ed = edits[current];
+    const video = (ed && ed.video) || studentVideo(s);
+    if (!video) return;
+    const id = video.fileId || '';
+    const same = function (v) {
+      if (!v) return false;
+      if (id && v.fileId === id) return true;
+      return !id && v.name === video.name && v.url === video.url;
+    };
+    if (ed && same(ed.video)) ed.video = null;
+    (library[s.name] || []).forEach(function (rep) { if (same(rep.video)) rep.video = null; });
+    forgetFile(video).then(function () {
+      saveSheet();
+      saveLib();
+      render();
+    });
+    return;
+  }
   if (e.target.id === 'send-obs') {
     const box = document.getElementById('obs');
     const text = ((box && box.value) || edits[current].draft || '').trim();
