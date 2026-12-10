@@ -1022,16 +1022,19 @@ function bytesOf(b64) {
 }
 function saveFileRemote(id, file) {
   const raw = 1500000;
-  if (!file || file.size > 80000000) return Promise.resolve(false);
+  if (!file) return Promise.resolve(false);
   return file.arrayBuffer().then(function (buf) {
     const bytes = new Uint8Array(buf);
     const parts = Math.max(1, Math.ceil(bytes.length / raw));
     let chain = Promise.resolve(true);
     for (let p = 0; p < parts; p++) {
-      const slice = bytes.subarray(p * raw, Math.min(bytes.length, (p + 1) * raw));
-      const body = parts === 1 ? { name: file.name, type: file.type || '', b64: b64Of(slice) } : { b64: b64Of(slice) };
-      const key = parts === 1 ? 'EVTOOL-FILE-' + id : 'EVTOOL-FILE-' + id + '-' + p;
-      chain = chain.then(function (ok) { return ok ? persistKamuk(key, body) : false; });
+      chain = chain.then(function (ok) {
+        if (!ok) return false;
+        const slice = bytes.subarray(p * raw, Math.min(bytes.length, (p + 1) * raw));
+        const body = parts === 1 ? { name: file.name, type: file.type || '', b64: b64Of(slice) } : { b64: b64Of(slice) };
+        const key = parts === 1 ? 'EVTOOL-FILE-' + id : 'EVTOOL-FILE-' + id + '-' + p;
+        return persistKamuk(key, body);
+      });
     }
     return chain.then(function (ok) {
       if (!ok || parts === 1) return ok;
@@ -1039,26 +1042,40 @@ function saveFileRemote(id, file) {
     });
   }).catch(function () { return false; });
 }
+function ensureRemote(item, blob) {
+  if (!item || !item.fileId || item._remoteTried || !blob) return;
+  item._remoteTried = true;
+  readKamukRow('EVTOOL-FILE-' + item.fileId).then(function (row) {
+    if (row && row.data && !row.data.gone && (row.data.b64 || row.data.parts)) return;
+    const file = new File([blob], item.name || 'video', { type: (blob && blob.type) || item.type || '' });
+    return saveFileRemote(item.fileId, file);
+  }).catch(function () {});
+}
 function keepFile(file) {
   const id = fileKey();
   const rec = { name: file.name, type: file.type || '', fileId: id, url: URL.createObjectURL(file) };
   return putBlob(id, { name: file.name, type: file.type || '', blob: file }).then(function () {
-    saveFileRemote(id, file);
-    return rec;
+    return saveFileRemote(id, file).then(function (ok) {
+      rec.remote = !!ok;
+      return rec;
+    });
   });
 }
 function reviveOne(item) {
   if (!item) return Promise.resolve(null);
-  if (item.url && item.url.indexOf('blob:') === 0) return Promise.resolve(item);
+  if (item.url && String(item.url).indexOf('blob:') === 0) item.url = '';
+  if (item.url && (item.url.indexOf('http') === 0 || item.url.indexOf('data:') === 0)) return Promise.resolve(item);
   if (!item.fileId) return Promise.resolve(item);
   return getBlob(item.fileId).then(function (rec) {
     if (rec && rec.blob) {
       item.url = URL.createObjectURL(rec.blob);
       item.type = item.type || rec.type || '';
+      ensureRemote(item, rec.blob);
       return item;
     }
     return readKamukRow('EVTOOL-FILE-' + item.fileId).then(function (row) {
-      if (!row || !row.data || row.data.gone) return null;
+      if (row && row.data && row.data.gone) return null;
+      if (!row || !row.data) return item;
       const done = function (blob) {
         return putBlob(item.fileId, { name: item.name, type: blob.type, blob: blob }).then(function () {
           item.url = URL.createObjectURL(blob);
@@ -1174,6 +1191,8 @@ function hydrateKamuk() {
     const sheetRow = pair[3];
     const sheetLocal = Number(localStorage.getItem('kamuk-qa-sheet-at') || 0);
     const sheetRemote = sheetRow && sheetRow.updated_at ? new Date(sheetRow.updated_at).getTime() : 0;
+    clearStoredBlobUrls(sheets);
+    clearStoredBlobUrls(library);
     if (sheetRow && sheetRow.data && sheetRemote >= sheetLocal) {
       sheets = sheetRow.data;
       try {
@@ -1183,6 +1202,7 @@ function hydrateKamuk() {
     } else if (sheetLocal > sheetRemote) {
       persistKamuk('EVTOOL-SHEET', sheets);
     }
+    clearStoredBlobUrls(sheets);
     applySheets();
     if (adoptElizondo(library) || adoptSamuel(library)) saveLib();
     if (adoptElizondo(sentObs) || adoptSamuel(sentObs)) saveSent();
@@ -1271,6 +1291,28 @@ const guideValues = [
   { n: 7, name: 'Preciso', focus: 'El caso de su empresa, de problema a salida.', why: 'El vocabulario ya es preciso, recupera el hilo y puede plantear un problema. En 7 el trabajo es sostener el argumento bajo pregunta.', suggest: 'un caso real de su empresa en tres frases: problema, razón y salida. La siguiente hoja compara Solidez y Desarrollo de ideas con este reporte.' },
   { n: 8, name: 'Cierre', focus: 'Sostener el 8 con una pregunta nueva.', why: 'La frase suena natural, el argumento cierra y la sala se queda con el final. 8 es el techo de esta hoja. La siguiente evaluación mira si ese criterio se mantiene.', suggest: 'una pregunta que no estaba en el ensayo. Si un criterio baja, ese es el único paso de la siguiente sesión. La proyección del oral sigue aparte y no entra en su promedio.' }
 ];
+function clearBlobUrl(file) {
+  if (file && file.url && String(file.url).indexOf('blob:') === 0) file.url = '';
+}
+function clearStoredBlobUrls(bag) {
+  if (!bag || typeof bag !== 'object') return;
+  Object.keys(bag).forEach(function (name) {
+    const row = bag[name];
+    if (!row) return;
+    if (Array.isArray(row)) {
+      row.forEach(function (rep) {
+        if (!rep) return;
+        clearBlobUrl(rep.video);
+        clearBlobUrl(rep.audio);
+        (rep.pdfs || []).forEach(clearBlobUrl);
+      });
+      return;
+    }
+    clearBlobUrl(row.video);
+    clearBlobUrl(row.audio);
+    (row.pdfs || []).forEach(clearBlobUrl);
+  });
+}
 function keptUrl(url) {
   const u = String(url || '');
   if (u.indexOf('http') === 0 || u.indexOf('data:') === 0) return u;
@@ -1724,7 +1766,23 @@ function bindFiles() {
   if (video) video.addEventListener('change', () => {
     const f = video.files[0];
     if (!f) return;
-    take(f, (slot, rec) => { slot.video = rec; });
+    const rec = { name: f.name, type: f.type || '', fileId: fileKey(), url: URL.createObjectURL(f) };
+    edits[who].video = rec;
+    edits[who].videoBusy = true;
+    edits[who].videoRemote = undefined;
+    saveSheet(who);
+    if (current === who) render();
+    putBlob(rec.fileId, { name: f.name, type: f.type || '', blob: f }).then(function () {
+      return saveFileRemote(rec.fileId, f);
+    }).then(function (ok) {
+      edits[who].videoBusy = false;
+      edits[who].videoRemote = !!ok;
+      if (current === who) render();
+    }).catch(function () {
+      edits[who].videoBusy = false;
+      edits[who].videoRemote = false;
+      if (current === who) render();
+    });
   });
 }
 const PHONE = {};
@@ -2594,8 +2652,8 @@ function render() {
   const filesPart =
     '<h2>PDF</h2><div class="slot"><b>Documentos</b>'+ (pdfs || 'Ningún PDF en el informe.') +'<label class="filebtn">Subir PDF<input id="pdf" type="file" accept="application/pdf" multiple></label></div>'+
     '<h2>Audio</h2><div class="slot"><b>'+(ed.audio?esc(ed.audio.name):'Sin audio en el informe')+'</b>'+(ed.audio&&ed.audio.url?'<audio controls src="'+ed.audio.url+'"></audio>':'')+'<label class="filebtn">Subir audio<input id="audio-file" type="file" accept="audio/*"></label></div>'+
-    '<h2>Video</h2><div class="slot"><b>'+(vidSlot?esc(vidSlot.name):'Sin video en el informe')+'</b>'+(vidSlot&&vidSlot.url?'<video controls src="'+vidSlot.url+'"></video>':'')+(vidSlot?'<button type="button" class="edit" id="drop-video">Borrar video</button>':'')+'<label class="filebtn">Subir video<input id="video-file" type="file" accept="video/*"></label></div>'+
-    ((ed.pdfs||[]).some(f => f.fileId) || (ed.audio && ed.audio.fileId) || (ed.video && ed.video.fileId) ? '<p class="mean">Guardado.</p>' : '');
+    '<h2>Video</h2><div class="slot"><b>'+(vidSlot?esc(vidSlot.name):'Sin video en el informe')+'</b>'+(vidSlot&&vidSlot.url?'<video controls src="'+vidSlot.url+'"></video>':'')+(ed.videoBusy?'<p class="mean">Subiendo video… no cierres el navegador.</p>':(ed.videoRemote===false?'<p class="mean">No se guardó en Kamuk.</p>':''))+(vidSlot?'<button type="button" class="edit" id="drop-video">Borrar video</button>':'')+'<label class="filebtn">Subir video<input id="video-file" type="file" accept="video/*"></label></div>'+
+    ((ed.pdfs||[]).some(f => f.fileId) || (ed.audio && ed.audio.fileId) ? '<p class="mean">Guardado.</p>' : '');
   { const fc = form.querySelector('.ficha'); if (fc && !opened && viewMode === 'eval' && !informeOn && s.out !== '2026-07-20') fc.insertAdjacentHTML('afterend', '<section class="ficha-side"><div>'+obsPart+'</div><div>'+filesPart+'</div></section>'); }
   bindFiles();
   const gq = document.getElementById('gq');
