@@ -1382,7 +1382,9 @@ function keptFile(p) {
   return { name: p.name || '', type: p.type || '', fileId: p.fileId || '', url: keptUrl(p.url) };
 }
 const FINAL_DAY = {
+  'Alice Toro': '2026-11-24',
   'Allison Chacon': '2026-11-24',
+  'Alonso Barrantes': '2026-11-25',
   'Amanda Callejas': '2026-11-24',
   'Camila Urrea': '2026-11-24',
   'Julian Kessler': '2026-11-24',
@@ -1421,7 +1423,13 @@ function applyFinalDates() {
     const day = FINAL_DAY[name];
     if (!day || !library[name]) return;
     library[name].forEach(function (r) {
-      if (!r || r.kind !== 'final') return;
+      if (!r || r.kind === 'medicion') return;
+      if (r.kind !== 'final' && (name === 'Alice Toro' || name === 'Alonso Barrantes')) {
+        const scores = r.scores || {};
+        const marked = Object.keys(scores).some(function (k) { return scores[k] != null && scores[k] !== ''; });
+        if (marked) { r.kind = 'final'; changed = true; }
+      }
+      if (r.kind !== 'final') return;
       if (crDay(r.at) === day) return;
       r.at = day + 'T18:00:00.000Z';
       changed = true;
