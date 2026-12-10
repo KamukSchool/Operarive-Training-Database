@@ -1060,6 +1060,7 @@ function saveFileRemote(id, file, onStep) {
 }
 function ensureRemote(item, blob) {
   if (!item || !item.fileId || item._remoteTried || !blob) return;
+  if (blob.size > 8000000 || String(item.type || blob.type || '').indexOf('video') === 0) return;
   item._remoteTried = true;
   readKamukRow('EVTOOL-FILE-' + item.fileId).then(function (row) {
     if (row && row.data && !row.data.gone && (row.data.b64 || row.data.parts)) return;
@@ -1290,6 +1291,7 @@ const edits = students.map(s => ({
 let library = {};
 try { library = JSON.parse(localStorage.getItem('kamuk-qa-lib-v1')) || {}; } catch (e) { library = {}; }
 let current = 0;
+let videoOpening = true;
 let informeOn = false;
 let groupOn = true;
 let listHidden = false;
@@ -1798,24 +1800,18 @@ function bindFiles() {
     const rec = { name: f.name, type: f.type || '', fileId: fileKey(), url: URL.createObjectURL(f) };
     edits[who].video = rec;
     edits[who].videoBusy = true;
-    edits[who].videoStep = 'Guardando en Kamuk… no cierres el navegador.';
+    edits[who].videoStep = 'Guardando el video…';
     edits[who].videoRemote = undefined;
-    saveSheet(who);
     if (current === who) render();
-    putBlob(rec.fileId, { name: f.name, type: f.type || '', blob: f }).catch(function () {});
-    saveFileRemote(rec.fileId, f, function (done, total) {
-      edits[who].videoStep = 'Guardando en Kamuk ' + done + ' de ' + total + '. No cierres el navegador.';
-      const el = document.getElementById('video-save');
-      if (el) el.textContent = edits[who].videoStep;
-    }).then(function (ok) {
+    putBlob(rec.fileId, { name: f.name, type: f.type || '', blob: f }).then(function () {
       edits[who].videoBusy = false;
       edits[who].videoStep = '';
-      edits[who].videoRemote = !!ok;
+      saveSheet(who);
       if (current === who) render();
     }).catch(function () {
+      if (edits[who].video && edits[who].video.fileId === rec.fileId) edits[who].video = null;
       edits[who].videoBusy = false;
       edits[who].videoStep = '';
-      edits[who].videoRemote = false;
       if (current === who) render();
     });
   });
@@ -2687,7 +2683,7 @@ function render() {
   const filesPart =
     '<h2>PDF</h2><div class="slot"><b>Documentos</b>'+ (pdfs || 'Ningún PDF en el informe.') +'<label class="filebtn">Subir PDF<input id="pdf" type="file" accept="application/pdf" multiple></label></div>'+
     '<h2>Audio</h2><div class="slot"><b>'+(ed.audio?esc(ed.audio.name):'Sin audio en el informe')+'</b>'+(ed.audio&&ed.audio.url?'<audio controls src="'+ed.audio.url+'"></audio>':'')+'<label class="filebtn">Subir audio<input id="audio-file" type="file" accept="audio/*"></label></div>'+
-    '<h2>Video</h2><div class="slot"><b>'+(vidSlot?esc(vidSlot.name):'Sin video en el informe')+'</b>'+(vidSlot&&vidSlot.url?'<video controls src="'+vidSlot.url+'"></video>':'')+(ed.videoBusy?'<p class="mean" id="video-save">'+(ed.videoStep||'Guardando en Kamuk… no cierres el navegador.')+'</p>':(ed.videoRemote===true?'<p class="mean">Guardado en Kamuk.</p>':(ed.videoRemote===false?'<p class="mean">No se guardó en Kamuk.</p>':'')))+(vidSlot?'<button type="button" class="edit" id="drop-video">Borrar video</button>':'')+'<label class="filebtn">Subir video<input id="video-file" type="file" accept="video/*"></label></div>'+
+    '<h2>Video</h2><div class="slot"><b>'+(vidSlot?esc(vidSlot.name):'Sin video en el informe')+'</b>'+(vidSlot&&vidSlot.url?'<video controls src="'+vidSlot.url+'"></video>':'')+(ed.videoBusy?'<p class="mean" id="video-save">'+(ed.videoStep||'Guardando el video…')+'</p>':(vidSlot&&!vidSlot.url&&vidSlot.fileId&&videoOpening?'<p class="mean">Cargando video…</p>':''))+(vidSlot?'<button type="button" class="edit" id="drop-video">Borrar video</button>':'')+'<label class="filebtn">Subir video<input id="video-file" type="file" accept="video/*"></label></div>'+
     ((ed.pdfs||[]).some(f => f.fileId) || (ed.audio && ed.audio.fileId) ? '<p class="mean">Guardado.</p>' : '');
   { const fc = form.querySelector('.ficha'); if (fc && !opened && viewMode === 'eval' && !informeOn && s.out !== '2026-07-20') fc.insertAdjacentHTML('afterend', '<section class="ficha-side"><div>'+obsPart+'</div><div>'+filesPart+'</div></section>'); }
   bindFiles();
@@ -3559,6 +3555,11 @@ document.body.addEventListener('click', e => {
     informeOn = false;
     renderList();
     render();
+    const opened = edits[next];
+    reviveOne(opened && opened.video).then(function (video) {
+      if (opened) opened.video = video;
+      if (current === next) render();
+    });
     return;
   }
   const editWhen = e.target.closest('[data-edit-when]');
@@ -3803,11 +3804,15 @@ renderList();
 render();
 hydrateKamuk().then(function () {
   seedJuly();
-  return reviveAll();
-}).then(function () {
-  storeReady = true;
-  renderList();
-  render();
+  const ed = edits[current];
+  return reviveOne(ed && ed.video).then(function (video) {
+    if (ed) ed.video = video;
+    videoOpening = false;
+    storeReady = true;
+    renderList();
+    render();
+    reviveAll();
+  });
 });
 </script>
 </body>
