@@ -943,6 +943,18 @@ function persistKamuk(id, data) {
     body: JSON.stringify({ id: id, data: data, updated_at: new Date().toISOString() })
   }).then(function (r) { return r.ok; }).catch(function () { return false; });
 }
+function persistKamukRetry(id, data) {
+  let n = 0;
+  function go() {
+    return persistKamuk(id, data).then(function (ok) {
+      if (ok) return true;
+      n += 1;
+      if (n >= 6) return false;
+      return new Promise(function (res) { setTimeout(res, 700 * n); }).then(go);
+    });
+  }
+  return go();
+}
 function fileDb() {
   return new Promise(function (resolve, reject) {
     const req = indexedDB.open('kamuk-qa-files', 1);
@@ -1020,26 +1032,30 @@ function bytesOf(b64) {
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return bytes;
 }
-function saveFileRemote(id, file) {
+function saveFileRemote(id, file, onStep) {
   const raw = 1500000;
   if (!file) return Promise.resolve(false);
-  return file.arrayBuffer().then(function (buf) {
-    const bytes = new Uint8Array(buf);
-    const parts = Math.max(1, Math.ceil(bytes.length / raw));
-    let chain = Promise.resolve(true);
-    for (let p = 0; p < parts; p++) {
-      chain = chain.then(function (ok) {
-        if (!ok) return false;
-        const slice = bytes.subarray(p * raw, Math.min(bytes.length, (p + 1) * raw));
-        const body = parts === 1 ? { name: file.name, type: file.type || '', b64: b64Of(slice) } : { b64: b64Of(slice) };
+  const parts = Math.max(1, Math.ceil(file.size / raw));
+  let chain = Promise.resolve(true);
+  for (let p = 0; p < parts; p++) {
+    chain = chain.then(function (ok) {
+      if (!ok) return false;
+      const slice = file.slice(p * raw, Math.min(file.size, (p + 1) * raw));
+      return slice.arrayBuffer().then(function (buf) {
+        const body = parts === 1
+          ? { name: file.name, type: file.type || '', b64: b64Of(new Uint8Array(buf)), bytes: file.size }
+          : { b64: b64Of(new Uint8Array(buf)) };
         const key = parts === 1 ? 'EVTOOL-FILE-' + id : 'EVTOOL-FILE-' + id + '-' + p;
-        return persistKamuk(key, body);
+        return persistKamukRetry(key, body).then(function (saved) {
+          if (saved && onStep) onStep(p + 1, parts);
+          return saved;
+        });
       });
-    }
-    return chain.then(function (ok) {
-      if (!ok || parts === 1) return ok;
-      return persistKamuk('EVTOOL-FILE-' + id, { name: file.name, type: file.type || '', parts: parts });
     });
+  }
+  return chain.then(function (ok) {
+    if (!ok || parts === 1) return ok;
+    return persistKamukRetry('EVTOOL-FILE-' + id, { name: file.name, type: file.type || '', parts: parts, bytes: file.size });
   }).catch(function () { return false; });
 }
 function ensureRemote(item, blob) {
@@ -1085,9 +1101,7 @@ function reviveOne(item) {
       if (row.data.b64) return done(new Blob([bytesOf(row.data.b64)], { type: row.data.type || item.type || '' }));
       const parts = Number(row.data.parts) || 0;
       if (!parts) return item;
-      const reads = [];
-      for (let p = 0; p < parts; p++) reads.push(readKamukRow('EVTOOL-FILE-' + item.fileId + '-' + p));
-      return Promise.all(reads).then(function (rows) {
+      return readParts(item.fileId, parts).then(function (rows) {
         const chunks = [];
         for (let i = 0; i < parts; i++) {
           if (!rows[i] || !rows[i].data || !rows[i].data.b64) return item;
@@ -1117,6 +1131,21 @@ function reviveAll() {
     });
   });
   return Promise.all(jobs);
+}
+function readParts(id, parts) {
+  const rows = new Array(parts);
+  let i = 0;
+  function next() {
+    if (i >= parts) return Promise.resolve(rows);
+    const batch = [];
+    while (i < parts && batch.length < 4) {
+      const p = i;
+      batch.push(readKamukRow('EVTOOL-FILE-' + id + '-' + p).then(function (row) { rows[p] = row; }));
+      i += 1;
+    }
+    return Promise.all(batch).then(next);
+  }
+  return next();
 }
 function readKamukRow(id) {
   return fetch(KAMUK_SUPA + '/rest/v1/kamuk_sessions?id=eq.' + encodeURIComponent(id) + '&select=data,updated_at', {
@@ -1769,17 +1798,23 @@ function bindFiles() {
     const rec = { name: f.name, type: f.type || '', fileId: fileKey(), url: URL.createObjectURL(f) };
     edits[who].video = rec;
     edits[who].videoBusy = true;
+    edits[who].videoStep = 'Guardando en Kamuk… no cierres el navegador.';
     edits[who].videoRemote = undefined;
     saveSheet(who);
     if (current === who) render();
-    putBlob(rec.fileId, { name: f.name, type: f.type || '', blob: f }).then(function () {
-      return saveFileRemote(rec.fileId, f);
+    putBlob(rec.fileId, { name: f.name, type: f.type || '', blob: f }).catch(function () {});
+    saveFileRemote(rec.fileId, f, function (done, total) {
+      edits[who].videoStep = 'Guardando en Kamuk ' + done + ' de ' + total + '. No cierres el navegador.';
+      const el = document.getElementById('video-save');
+      if (el) el.textContent = edits[who].videoStep;
     }).then(function (ok) {
       edits[who].videoBusy = false;
+      edits[who].videoStep = '';
       edits[who].videoRemote = !!ok;
       if (current === who) render();
     }).catch(function () {
       edits[who].videoBusy = false;
+      edits[who].videoStep = '';
       edits[who].videoRemote = false;
       if (current === who) render();
     });
@@ -2652,7 +2687,7 @@ function render() {
   const filesPart =
     '<h2>PDF</h2><div class="slot"><b>Documentos</b>'+ (pdfs || 'Ningún PDF en el informe.') +'<label class="filebtn">Subir PDF<input id="pdf" type="file" accept="application/pdf" multiple></label></div>'+
     '<h2>Audio</h2><div class="slot"><b>'+(ed.audio?esc(ed.audio.name):'Sin audio en el informe')+'</b>'+(ed.audio&&ed.audio.url?'<audio controls src="'+ed.audio.url+'"></audio>':'')+'<label class="filebtn">Subir audio<input id="audio-file" type="file" accept="audio/*"></label></div>'+
-    '<h2>Video</h2><div class="slot"><b>'+(vidSlot?esc(vidSlot.name):'Sin video en el informe')+'</b>'+(vidSlot&&vidSlot.url?'<video controls src="'+vidSlot.url+'"></video>':'')+(ed.videoBusy?'<p class="mean">Subiendo video… no cierres el navegador.</p>':(ed.videoRemote===false?'<p class="mean">No se guardó en Kamuk.</p>':''))+(vidSlot?'<button type="button" class="edit" id="drop-video">Borrar video</button>':'')+'<label class="filebtn">Subir video<input id="video-file" type="file" accept="video/*"></label></div>'+
+    '<h2>Video</h2><div class="slot"><b>'+(vidSlot?esc(vidSlot.name):'Sin video en el informe')+'</b>'+(vidSlot&&vidSlot.url?'<video controls src="'+vidSlot.url+'"></video>':'')+(ed.videoBusy?'<p class="mean" id="video-save">'+(ed.videoStep||'Guardando en Kamuk… no cierres el navegador.')+'</p>':(ed.videoRemote===true?'<p class="mean">Guardado en Kamuk.</p>':(ed.videoRemote===false?'<p class="mean">No se guardó en Kamuk.</p>':'')))+(vidSlot?'<button type="button" class="edit" id="drop-video">Borrar video</button>':'')+'<label class="filebtn">Subir video<input id="video-file" type="file" accept="video/*"></label></div>'+
     ((ed.pdfs||[]).some(f => f.fileId) || (ed.audio && ed.audio.fileId) ? '<p class="mean">Guardado.</p>' : '');
   { const fc = form.querySelector('.ficha'); if (fc && !opened && viewMode === 'eval' && !informeOn && s.out !== '2026-07-20') fc.insertAdjacentHTML('afterend', '<section class="ficha-side"><div>'+obsPart+'</div><div>'+filesPart+'</div></section>'); }
   bindFiles();
