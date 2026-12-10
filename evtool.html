@@ -2747,11 +2747,121 @@ function readPeopleForm() {
   return peopleDraft;
 }
 function savePeople() {
+  const slim = people.map(function (p) {
+    const copy = JSON.parse(JSON.stringify(p));
+    if (copy.video) copy.video = { name: copy.video.name || '', type: copy.video.type || '', fileId: copy.video.fileId || '' };
+    return copy;
+  });
   try {
-    localStorage.setItem('evtool-people-v1', JSON.stringify(people));
+    localStorage.setItem('evtool-people-v1', JSON.stringify(slim));
     localStorage.setItem('evtool-people-at', new Date().toISOString());
   } catch (e) {}
-  persistKamuk('EVTOOL-PEOPLE', people);
+  persistKamuk('EVTOOL-PEOPLE', slim);
+}
+let peopleCam = null;
+let peopleCamAsk = null;
+let peopleRec = null;
+let peopleChunks = [];
+function peopleTracksOk(stream) {
+  if (!stream) return false;
+  const audio = stream.getAudioTracks().filter(function (t) { return t.readyState === 'live' && t.enabled; });
+  const video = stream.getVideoTracks().filter(function (t) { return t.readyState === 'live' && t.enabled; });
+  return audio.length > 0 && video.length > 0;
+}
+function stopPeopleCam() {
+  const rec = peopleRec;
+  const cam = peopleCam;
+  const cut = function () {
+    if (cam) cam.getTracks().forEach(function (t) { t.stop(); });
+    if (peopleCam === cam) peopleCam = null;
+  };
+  if (rec && rec.state === 'recording') {
+    const prev = rec.onstop;
+    rec.onstop = function () { if (prev) prev(); cut(); };
+    try { rec.stop(); } catch (e) { cut(); }
+    return;
+  }
+  cut();
+}
+function peopleClipUrl() {
+  const p = peopleDraft;
+  if (!p || !p.video || !p.video.fileId || p.video.url) return;
+  const id = p.id;
+  getBlob(p.video.fileId).then(function (saved) {
+    if (!saved || !saved.blob || !peopleDraft || peopleDraft.id !== id) return;
+    peopleDraft.video.url = URL.createObjectURL(saved.blob);
+    if (peopleOn) render();
+  }).catch(function () {});
+}
+function bindPeopleCam() {
+  const el = document.getElementById('people-cam');
+  const note = document.getElementById('people-cam-note');
+  if (!el) return;
+  const say = function (msg) { if (note) note.textContent = msg; };
+  const attach = function (stream) {
+    const box = document.getElementById('people-cam');
+    if (!peopleTracksOk(stream)) {
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      peopleCam = null;
+      say('Falta el micrófono o la cámara. Permite los dos.');
+      return;
+    }
+    peopleCam = stream;
+    if (box) {
+      box.srcObject = stream;
+      box.muted = true;
+      box.play().catch(function () {});
+    }
+    say(peopleRec && peopleRec.state === 'recording' ? 'Grabando con cámara y micrófono.' : 'Cámara y micrófono activos.');
+  };
+  if (peopleCam && peopleTracksOk(peopleCam)) { attach(peopleCam); peopleClipUrl(); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { say('Este navegador no abre la cámara.'); return; }
+  if (!peopleCamAsk) {
+    peopleCamAsk = navigator.mediaDevices.getUserMedia({ audio: true, video: true }).then(function (stream) {
+      peopleCamAsk = null;
+      attach(stream);
+    }).catch(function () {
+      peopleCamAsk = null;
+      say('Permite la cámara y el micrófono. Los dos tienen que estar activos.');
+    });
+  }
+  peopleClipUrl();
+}
+function peopleRecordToggle() {
+  if (!peopleCam || !peopleTracksOk(peopleCam)) { peopleCam = null; bindPeopleCam(); return; }
+  if (peopleRec && peopleRec.state === 'recording') { peopleRec.stop(); return; }
+  peopleChunks = [];
+  let rec;
+  try {
+    rec = window.MediaRecorder && MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
+      ? new MediaRecorder(peopleCam, { mimeType: 'video/webm;codecs=vp8,opus' })
+      : new MediaRecorder(peopleCam);
+  } catch (e) {
+    const note = document.getElementById('people-cam-note');
+    if (note) note.textContent = 'No se pudo grabar con el micrófono.';
+    return;
+  }
+  peopleRec = rec;
+  rec.ondataavailable = function (e) { if (e.data && e.data.size) peopleChunks.push(e.data); };
+  rec.onstop = function () {
+    const blob = new Blob(peopleChunks, { type: rec.mimeType || 'video/webm' });
+    peopleChunks = [];
+    peopleRec = null;
+    if (!blob.size || !peopleDraft) { if (peopleOn) render(); return; }
+    const fileId = fileKey();
+    const name = (peopleDraft.name || 'profesora') + '.webm';
+    putBlob(fileId, { name: name, type: blob.type, blob: blob }).then(function () {
+      readPeopleForm();
+      if (!peopleDraft) return;
+      peopleDraft.video = { name: name, type: blob.type, fileId: fileId, url: URL.createObjectURL(blob) };
+      const idx = people.findIndex(function (x) { return x.id === peopleDraft.id; });
+      if (idx >= 0) people[idx] = peopleDraft;
+      savePeople();
+      if (peopleOn) render();
+    });
+  };
+  rec.start();
+  if (peopleOn) render();
 }
 function loadPeople() {
   try {
@@ -2782,6 +2892,7 @@ function peopleView() {
       '<option value="privado"'+(d.project==='privado'?' selected':'')+'>Estudiante privado</option>'+
       '</select></label>'+
       '<p class="who" id="people-warn"></p>'+
+      '<h2>Cámara y micrófono</h2><video id="people-cam" autoplay playsinline muted></video><p class="who" id="people-cam-note">'+(peopleRec && peopleRec.state==='recording' ? 'Grabando con cámara y micrófono.' : 'Abriendo cámara y micrófono…')+'</p><button type="button" class="gen" id="people-rec">'+(peopleRec && peopleRec.state==='recording' ? 'Detener' : 'Grabar')+'</button>'+(d.video && d.video.url ? '<video controls src="'+d.video.url+'"></video>' : '')+
       '<h2>Oral · 1 a 5</h2>'+oralRows+
       '<h2>Exposición · 1 a 8</h2>'+expoRows+
       '<div class="note"><b>Resultado</b>'+esc(verdict)+'</div>'+
@@ -2813,6 +2924,7 @@ function render() {
     if (bodyEl) { bodyEl.classList.add('solo'); bodyEl.classList.remove('rail'); }
     form.innerHTML = peopleView();
     putHold();
+    bindPeopleCam();
     return;
   }
   if (crumb) crumb.textContent = kamuk ? '10.º A & B Kamuk · 20 de julio al 24 de noviembre de 2026' : (privado ? 'Estudiante privado' : (project === 'muni' ? 'Municipalidad COR' : 'Elige el proyecto'));
@@ -3754,6 +3866,7 @@ document.getElementById('gate-form').addEventListener('submit', e => {
 });
 document.getElementById('project').addEventListener('change', e => {
   peopleOn = false;
+  stopPeopleCam();
   project = e.target.value;
   if (project === 'kamuk') { groupOn = true; bandOn = ''; informeOn = false; execOn = false; openId = null; }
   if (project === 'privado') { groupOn = false; bandOn = ''; informeOn = false; openId = null; viewMode = 'eval'; }
@@ -3766,7 +3879,8 @@ document.body.addEventListener('click', e => {
     render();
     return;
   }
-  if (e.target.closest('#people-back')) { peopleOn = false; render(); return; }
+  if (e.target.closest('#people-back')) { peopleOn = false; stopPeopleCam(); render(); return; }
+  if (e.target.closest('#people-rec')) { readPeopleForm(); peopleRecordToggle(); return; }
   if (e.target.closest('#people-new')) { peopleDraft = blankPerson(); render(); return; }
   const personBtn = e.target.closest('[data-person]');
   if (personBtn) {
