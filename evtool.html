@@ -1217,6 +1217,7 @@ function hydrateKamuk() {
     const remoteAt = libRow && libRow.updated_at ? new Date(libRow.updated_at).getTime() : 0;
     if (libRow && libRow.data && remoteAt >= localAt) {
       library = libRow.data;
+      applyFinalDates();
       localStorage.setItem('kamuk-qa-lib-v1', JSON.stringify(library));
       localStorage.setItem('kamuk-qa-lib-at', String(remoteAt));
       localStorage.setItem('kamuk-qa-drop-after-july', '1');
@@ -1380,7 +1381,56 @@ function keptFile(p) {
   if (!p) return null;
   return { name: p.name || '', type: p.type || '', fileId: p.fileId || '', url: keptUrl(p.url) };
 }
+const FINAL_DAY = {
+  'Allison Chacon': '2026-11-24',
+  'Amanda Callejas': '2026-11-24',
+  'Camila Urrea': '2026-11-24',
+  'Julian Kessler': '2026-11-24',
+  'Madisson Alvarado': '2026-11-24',
+  'Nasira Allen': '2026-11-24',
+  'Santiago Solis': '2026-11-24',
+  'Sofia Mora': '2026-11-24',
+  'Ana Luisa Alvarado': '2026-11-25',
+  'Andres Camacho': '2026-11-25',
+  'Daniela Ugarte': '2026-11-25',
+  'Emiliano Soto': '2026-11-25',
+  'Fiorella Vargas': '2026-11-25',
+  'Gabriel Bonilla': '2026-11-25',
+  'Javier Arias': '2026-11-25',
+  'Jimena Reyes': '2026-11-25',
+  'Jimena Tapia': '2026-11-25',
+  'Juan Pablo Ruiz': '2026-11-25',
+  'Luciana Elizondo': '2026-11-25',
+  'Samuel Torres A': '2026-11-25',
+  'Santiago Flores': '2026-11-25',
+  'Santiago Jimenez': '2026-11-25',
+  'Sofia Azofeifa': '2026-11-25',
+  'Sofia Vargas': '2026-11-25',
+  'Thais Cajiao': '2026-11-25',
+  'Tomas Hernandez': '2026-11-25',
+  'Valentina Zeledon': '2026-11-25'
+};
+function crDay(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Costa_Rica', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+function applyFinalDates() {
+  let changed = false;
+  Object.keys(library).forEach(function (name) {
+    const day = FINAL_DAY[name];
+    if (!day || !library[name]) return;
+    library[name].forEach(function (r) {
+      if (!r || r.kind !== 'final') return;
+      if (crDay(r.at) === day) return;
+      r.at = day + 'T18:00:00.000Z';
+      changed = true;
+    });
+  });
+  return changed;
+}
 function saveLib() {
+  applyFinalDates();
   const slim = {};
   Object.keys(library).forEach(name => {
     slim[name] = library[name].filter(r => !r.pending).map(r => ({
@@ -3366,6 +3416,7 @@ function saveDraft() {
       saved = saveLib();
     } else {
       snap.kind = ed.isFinal ? 'final' : 'avance';
+      if (ed.isFinal && FINAL_DAY[students[current].name]) snap.at = FINAL_DAY[students[current].name] + 'T18:00:00.000Z';
       saved = store(snap);
     }
   }
@@ -3844,6 +3895,7 @@ function showCurrentVideo() {
     render();
   });
 }
+applyFinalDates();
 stampObs();
 renderList();
 render();
