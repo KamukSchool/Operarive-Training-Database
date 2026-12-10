@@ -934,14 +934,16 @@ function saveSent() {
   localStorage.setItem('kamuk-qa-obs-at', String(Date.now()));
   return persistKamuk('EVTOOL-OBS', sentObs);
 }
-const KAMUK_SUPA = 'https://lbspgbeqtcnjrbhiuucu.supabase.co';
-const KAMUK_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imxic3BnYmVxdGNuanJiaGl1dWN1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEwNDgzNzgsImV4cCI6MjA5NjYyNDM3OH0.j1NRrwxmCVipIlHgEPhkdQQfnhMZVK713mFq8LnvufM';
+const INFINITY_SUPA = 'https://rxruvpfdpgowmpvydacd.supabase.co';
+const INFINITY_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ4cnV2cGZkcGdvd21wdnlkYWNkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODExMzQ4MjAsImV4cCI6MjA5NjcxMDgyMH0.WzwMUnsuZfzkP2QoQzJnnvvgnG-saWkn1IQVDv-_roE';
 function persistKamuk(id, data) {
-  return fetch(KAMUK_SUPA + '/rest/v1/kamuk_sessions?on_conflict=id', {
+  const opts = {
     method: 'POST',
-    headers: { apikey: KAMUK_KEY, Authorization: 'Bearer ' + KAMUK_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+    headers: { apikey: INFINITY_KEY, Authorization: 'Bearer ' + INFINITY_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
     body: JSON.stringify({ id: id, data: data, updated_at: new Date().toISOString() })
-  }).then(function (r) { return r.ok; }).catch(function () { return false; });
+  };
+  if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) opts.signal = AbortSignal.timeout(12000);
+  return fetch(INFINITY_SUPA + '/rest/v1/infinity_sessions?on_conflict=id', opts).then(function (r) { return r.ok; }).catch(function () { return false; });
 }
 function persistKamukRetry(id, data) {
   let n = 0;
@@ -985,9 +987,9 @@ function dropBlob(id) {
   }).catch(function () {});
 }
 function dropKamuk(id) {
-  return fetch(KAMUK_SUPA + '/rest/v1/kamuk_sessions?id=eq.' + encodeURIComponent(id), {
+  return fetch(INFINITY_SUPA + '/rest/v1/infinity_sessions?id=eq.' + encodeURIComponent(id), {
     method: 'DELETE',
-    headers: { apikey: KAMUK_KEY, Authorization: 'Bearer ' + KAMUK_KEY, Prefer: 'return=minimal' }
+    headers: { apikey: INFINITY_KEY, Authorization: 'Bearer ' + INFINITY_KEY, Prefer: 'return=minimal' }
   }).then(function () {}).catch(function () {});
 }
 function forgetFile(file) {
@@ -1035,6 +1037,7 @@ function bytesOf(b64) {
 function saveFileRemote(id, file, onStep) {
   const raw = 1500000;
   if (!file) return Promise.resolve(false);
+  if (String(file.type || '').indexOf('video') === 0 || /\.(mp4|webm|mov|mkv|avi)$/i.test(file.name || '')) return Promise.resolve(false);
   const parts = Math.max(1, Math.ceil(file.size / raw));
   let chain = Promise.resolve(true);
   for (let p = 0; p < parts; p++) {
@@ -1173,9 +1176,9 @@ function readParts(id, parts) {
   return next();
 }
 function readKamukRow(id) {
-  const opts = { headers: { apikey: KAMUK_KEY, Authorization: 'Bearer ' + KAMUK_KEY } };
+  const opts = { headers: { apikey: INFINITY_KEY, Authorization: 'Bearer ' + INFINITY_KEY } };
   if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) opts.signal = AbortSignal.timeout(8000);
-  return fetch(KAMUK_SUPA + '/rest/v1/kamuk_sessions?id=eq.' + encodeURIComponent(id) + '&select=data,updated_at', opts).then(function (r) { return r.ok ? r.json() : []; }).then(function (rows) { return rows && rows[0] ? rows[0] : null; }).catch(function () { return null; });
+  return fetch(INFINITY_SUPA + '/rest/v1/infinity_sessions?id=eq.' + encodeURIComponent(id) + '&select=data,updated_at', opts).then(function (r) { return r.ok ? r.json() : []; }).then(function (rows) { return rows && rows[0] ? rows[0] : null; }).catch(function () { return null; });
 }
 function adoptElizondo(bag) {
   if (!bag || !bag['Luciana Elizando']) return false;
@@ -2703,7 +2706,7 @@ function render() {
     wins+
     fichaHtml(s)+
     '<div class="tabs"><button type="button" data-tab="eval"'+(tab==='eval'?' class="on"':'')+'>Evaluaciones</button>'+(s.out === '2026-07-20' ? '' : '<button type="button" data-tab="asig"'+(tab==='asig'?' class="on"':'')+'>Asignaciones</button><button type="button" data-tab="proy"'+(tab==='proy'?' class="on"':'')+'>Proyecto</button>')+'</div>'+
-    (tab==='eval' ? '<div class="eval-block"><h2>Evaluaciones</h2><div class="lib">'+libraryHtml(s)+'</div>'+finalView(s)+'<div class="eval-actions">'+(s.out === '2026-07-20' ? '' : (finalRep ? '<span class="final-done">Evaluación final cerrada · '+esc(when(finalRep.at))+'</span>' : '<button type="button" class="edit" id="new">Nueva evaluación</button>'+(marking ? '' : '<button type="button" class="gen" id="final-open">Generar evaluación final</button>'))+actions)+'</div>'+(marking && needPrueba && !ed.prueba ? '<p class="mean wait" id="need-prueba">Elige la prueba. Si no, no se guarda y el formulario sigue abierto.</p>' : '')+(marking && ed.isFinal && needFive ? '<p class="mean wait" id="need-five">Para guardar la evaluación final marca los cinco KPI del oral, de 1 a 5.</p>' : '')+(savedMark && !marking ? '<p class="mean" id="save-state">Guardando en Kamuk…</p>' : '')+(marking ? sheet : '')+'</div>' : '')+
+    (tab==='eval' ? '<div class="eval-block"><h2>Evaluaciones</h2><div class="lib">'+libraryHtml(s)+'</div>'+finalView(s)+'<div class="eval-actions">'+(s.out === '2026-07-20' ? '' : (finalRep ? '<span class="final-done">Evaluación final cerrada · '+esc(when(finalRep.at))+'</span>' : '<button type="button" class="edit" id="new">Nueva evaluación</button>'+(marking ? '' : '<button type="button" class="gen" id="final-open">Generar evaluación final</button>'))+actions)+'</div>'+(marking && needPrueba && !ed.prueba ? '<p class="mean wait" id="need-prueba">Elige la prueba. Si no, no se guarda y el formulario sigue abierto.</p>' : '')+(marking && ed.isFinal && needFive ? '<p class="mean wait" id="need-five">Para guardar la evaluación final marca los cinco KPI del oral, de 1 a 5.</p>' : '')+(savedMark && !marking ? '<p class="mean" id="save-state">Guardando…</p>' : '')+(marking ? sheet : '')+'</div>' : '')+
     (tab==='asig' ? (s.out === '2026-07-20' ? '<p class="empty">Sin asignaciones.</p>' : '<div class="panel"><table><tr><th>Asignación</th><th>Nota</th><th>Observación</th></tr>'+assignments(s)+'</table></div>') : '')+
     (tab==='proy' ? proyectoHtml(s) : '');
 
@@ -3385,7 +3388,7 @@ function saveDraft() {
     const b = document.getElementById('save');
     if (!b) return;
     const state = document.getElementById('save-state');
-    if (state) state.textContent = ok ? 'Guardado en Kamuk.' : 'Guardado en esta computadora. Kamuk no confirmó.';
+    if (state) state.textContent = ok ? 'Guardado.' : 'Guardado en esta computadora.';
     if (!b) return;
     b.textContent = ok ? 'Evaluación guardada' : 'Guardada en esta computadora';
     b.classList.add('on');
