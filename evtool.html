@@ -1078,18 +1078,41 @@ function keepFile(file) {
     });
   });
 }
+function attachBlob(item, id, rec) {
+  if (id) item.fileId = id;
+  item.url = URL.createObjectURL(rec.blob);
+  item.type = item.type || rec.type || '';
+  ensureRemote(item, rec.blob);
+  return item;
+}
+function findBlobByName(name) {
+  if (!name) return Promise.resolve(null);
+  return fileDb().then(function (db) {
+    return new Promise(function (resolve) {
+      const req = db.transaction('files', 'readonly').objectStore('files').openCursor();
+      req.onsuccess = function () {
+        const cur = req.result;
+        if (!cur) { resolve(null); return; }
+        const rec = cur.value;
+        if (rec && rec.blob && rec.name === name) { resolve({ id: cur.key, rec: rec }); return; }
+        cur.continue();
+      };
+      req.onerror = function () { resolve(null); };
+    });
+  }).catch(function () { return null; });
+}
 function reviveOne(item) {
   if (!item) return Promise.resolve(null);
   if (item.url && String(item.url).indexOf('blob:') === 0) item.url = '';
   if (item.url && (item.url.indexOf('http') === 0 || item.url.indexOf('data:') === 0)) return Promise.resolve(item);
-  if (!item.fileId) return Promise.resolve(item);
-  return getBlob(item.fileId).then(function (rec) {
-    if (rec && rec.blob) {
-      item.url = URL.createObjectURL(rec.blob);
-      item.type = item.type || rec.type || '';
-      ensureRemote(item, rec.blob);
-      return item;
-    }
+  const local = item.fileId ? getBlob(item.fileId) : Promise.resolve(null);
+  return local.then(function (rec) {
+    if (rec && rec.blob) return attachBlob(item, item.fileId, rec);
+    return findBlobByName(item.name);
+  }).then(function (found) {
+    if (found && found.rec) return attachBlob(item, found.id, found.rec);
+    if (item.url) return item;
+    if (!item.fileId) return item;
     return readKamukRow('EVTOOL-FILE-' + item.fileId).then(function (row) {
       if (row && row.data && row.data.gone) return null;
       if (!row || !row.data) return item;
@@ -1149,9 +1172,9 @@ function readParts(id, parts) {
   return next();
 }
 function readKamukRow(id) {
-  return fetch(KAMUK_SUPA + '/rest/v1/kamuk_sessions?id=eq.' + encodeURIComponent(id) + '&select=data,updated_at', {
-    headers: { apikey: KAMUK_KEY, Authorization: 'Bearer ' + KAMUK_KEY }
-  }).then(function (r) { return r.ok ? r.json() : []; }).then(function (rows) { return rows && rows[0] ? rows[0] : null; }).catch(function () { return null; });
+  const opts = { headers: { apikey: KAMUK_KEY, Authorization: 'Bearer ' + KAMUK_KEY } };
+  if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) opts.signal = AbortSignal.timeout(8000);
+  return fetch(KAMUK_SUPA + '/rest/v1/kamuk_sessions?id=eq.' + encodeURIComponent(id) + '&select=data,updated_at', opts).then(function (r) { return r.ok ? r.json() : []; }).then(function (rows) { return rows && rows[0] ? rows[0] : null; }).catch(function () { return null; });
 }
 function adoptElizondo(bag) {
   if (!bag || !bag['Luciana Elizando']) return false;
@@ -3799,20 +3822,25 @@ function seedJuly() {
 }
 let storeReady = false;
 window.addEventListener('beforeunload', function () { if (storeReady) saveSheet(); });
-stampObs();
-renderList();
-render();
-hydrateKamuk().then(function () {
-  seedJuly();
+function showCurrentVideo() {
   const ed = edits[current];
   return reviveOne(ed && ed.video).then(function (video) {
     if (ed) ed.video = video;
     videoOpening = false;
-    storeReady = true;
     renderList();
     render();
-    reviveAll();
   });
+}
+stampObs();
+renderList();
+render();
+showCurrentVideo();
+hydrateKamuk().then(function () {
+  seedJuly();
+  storeReady = true;
+  return showCurrentVideo();
+}).then(function () {
+  reviveAll();
 });
 </script>
 </body>
