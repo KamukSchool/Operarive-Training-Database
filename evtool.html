@@ -283,7 +283,6 @@
   .bcard.a2 .ticks i.on { height: 11px; background: #A78BFA; }
   .bcard.b1 .ticks i.on { height: 14px; background: #7C3AED; }
   .bcard.b2 .ticks i.on { height: 18px; background: var(--orange); }
-  .bcard.b2p .ticks i.on { height: 18px; background: #C2410C; }
   .ecards { display: grid; gap: 8px; }
   .ecard { display: grid; grid-template-columns: 156px 1fr; gap: 14px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: #fff; }
   .ecard b { display: block; }
@@ -368,7 +367,7 @@
   .informe .hc small { color:var(--muted); font-size:13px; }
   .informe .hc.next { border-color:var(--orange); background:#FFF7EC; }
   .informe .hc.next b { background:linear-gradient(90deg,#FF8A00,#E86A00); -webkit-background-clip:text; background-clip:text; }
-  .informe .scale { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; margin:14px 0; }
+  .informe .scale { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:14px 0; }
   .informe .band { border:1px solid var(--line); border-radius:14px; padding:14px 16px; position:relative; }
   .informe .band h3 { margin:0; font-size:22px; } .informe .band em { font-style:normal; color:var(--muted); font-size:12px; font-weight:700; display:block; margin-bottom:6px; }
   .informe .band p { font-size:13px; margin:0; color:var(--muted); line-height:1.45; }
@@ -455,12 +454,6 @@
   .informe.lit .moved { display: inline-block; margin-left: 8px; border-radius: 99px; padding: 2px 8px; font-size: 11px; font-weight: 700; line-height: 1.35; background: var(--grad); color: #fff; vertical-align: middle; letter-spacing: 0; text-transform: none; }
   .informe.lit .band.g-b2 .moved { background: #fff; color: var(--blue-d); }
   .informe.lit .band.g-b2 tr.near td { background: rgba(255,255,255,.16); }
-  .informe.lit .band.g-b2p { background: linear-gradient(160deg,#7C2D12,#C2410C 55%,#F59E0B); border-color: transparent; color: #fff; }
-  .informe.lit .band.g-b2p em, .informe.lit .band.g-b2p h3, .informe.lit .band.g-b2p th, .informe.lit .band.g-b2p td { color: #fff; }
-  .informe.lit .band.g-b2p td { border-top-color: rgba(255,255,255,.22); }
-  .informe.lit .band.g-b2p td.n { color: #FFE0B0; }
-  .informe.lit .band.g-b2p .moved { background: #fff; color: #7C2D12; }
-  .informe.lit .band.g-b2p tr.near td { background: rgba(255,255,255,.16); }
   .c-a1 { background: #E7E1F0; color: #4B4458; }
   .c-a2 { background: #FFE0B8; color: #9A3412; }
   .c-b1 { background: #E4D4FF; color: #5B0FA8; }
@@ -2058,8 +2051,8 @@ function movimiento(s) {
   const start = Number(s.start);
   const close = Number(s.close);
   const gain = close - start;
-  const from = bandOfOral(start);
-  const here = bandOfOral(close);
+  const from = bandOfReport(start);
+  const here = bandOfReport(close);
   const first = primerNombre(s.name);
   if (gain < 0 && from !== here) return first+' pasó de '+start+' a '+close+'. Bajó de '+from+' a '+here+'.';
   if (gain < 0) return first+' pasó de '+start+' a '+close+'. Sigue en '+here+'.';
@@ -2134,22 +2127,22 @@ const LE_CUESTA = {
 function queSignifica(s) {
   const startN = Number(s.start);
   const closeN = Number(s.close);
-  const here = bandOfOral(closeN);
-  const from = bandOfOral(startN);
-  const span = { A1: 'hasta 10', A2: 'de 11 a 15', B1: 'de 16 a 20', B2: 'de 21 a 23', 'B2+': 'de 24 a 25' };
+  const here = bandOfReport(closeN);
+  const from = bandOfReport(startN);
+  const span = { A1: 'hasta 10', A2: 'de 11 a 15', B1: 'de 16 a 20', B2: 'de 21 a 25' };
   const means = {
     A1: 'Ahí la frase todavía es corta y necesita tiempo.',
     A2: 'Ahí ya se le entiende en frases cortas.',
     B1: 'Ahí cuenta algo completo, seguido, sin ayuda en cada frase.',
-    B2: 'Ahí sostiene el detalle de lo que dice.',
-    'B2+': 'Ahí está en el tramo alto de B2. La próxima escala es C1.'
+    B2: 'Ahí sostiene el detalle de lo que dice.'
   };
-  if (from !== here) return 'Pasó de '+from+' a '+here+'. '+means[here]+' '+here+' va '+span[here]+'. '+from+' ya quedó atrás.'+(here === 'B2+' ? ' La próxima escala es C1.' : '');
+  if (from !== here) return 'Pasó de '+from+' a '+here+'. '+means[here]+' '+here+' va '+span[here]+'. '+from+' ya quedó atrás.';
   if (closeN === startN) {
-    if (here === 'B2+') return 'Sigue en B2+, '+span['B2+']+'. '+means[here]+' El número se sostuvo en '+closeN+'.';
+    if (closeN >= 25) return 'Sigue en 25, el tope de esta prueba. '+means[here]+' No hay un número más alto que sostener.';
+    if (closeN >= 24) return 'Sigue en '+here+', '+span[here]+', en el tramo alto. '+means[here]+' El '+closeN+' de julio sigue en noviembre. Esta prueba casi no tenía espacio para subir.';
     return 'Sigue en '+here+', '+span[here]+'. '+means[here]+' El número se sostuvo en '+closeN+'. El nivel no se soltó.';
   }
-  const next = here === 'A1' ? 11 : here === 'A2' ? 16 : here === 'B1' ? 21 : here === 'B2' ? 24 : null;
+  const next = here === 'A1' ? 11 : here === 'A2' ? 16 : here === 'B1' ? 21 : null;
   return 'Sigue en '+here+', '+span[here]+'. '+means[here]+' El número pasó de '+startN+' a '+closeN+' dentro de esa banda.'+(next ? ' La letra cambia al llegar a '+next+'.' : '');
 }
 function giroDe(name, n) {
@@ -2175,13 +2168,23 @@ function companiaDe(s) {
   if (company.toLowerCase().indexOf(primerNombre(s.name).toLowerCase()) >= 0) return '';
   return company;
 }
+function piezaBorde(s) {
+  const pack = recordedFives(s);
+  const five = pack && pack.startFive;
+  if (!five || !five.length) return null;
+  const low = Math.min.apply(null, five.map(function (row) { return row[1]; }));
+  if (low >= 5) return { name: '', practica: 'Las cinco piezas ya las recupera. La práctica es decirlas otra vez, sin reconstruir la frase.' };
+  const mins = five.filter(function (row) { return row[1] === low; });
+  const weak = mins[giroDe(s.name+'w', mins.length)];
+  return { name: weak[0], practica: SIGUE_KPI[weak[0]] || 'esa pieza' };
+}
 function analisisDe(s) {
   const first = primerNombre(s.name);
   const startN = Number(s.start);
   const closeN = Number(s.close);
   const gainN = closeN - startN;
-  const here = bandOfOral(closeN);
-  const from = bandOfOral(startN);
+  const here = bandOfReport(closeN);
+  const from = bandOfReport(startN);
   const toward = projectOral(startN, closeN, s);
   const company = companiaDe(s);
   const quien = company && !fraseNota(s) ? first+', con '+company+',' : first;
@@ -2225,7 +2228,7 @@ function analisisDe(s) {
       first+' no cambió de número. El '+closeN+' de julio es el '+closeN+' de noviembre.'
     ]);
   }
-  const towardBand = closeN >= 24 ? 'C1' : bandOfOral(toward);
+  const towardBand = closeN >= 24 ? 'C1' : bandOfReport(toward);
   if (s.name === 'Alonso Barrantes') {
     return abre+' Se hace entender y genera ideas. Sabe lo que quiere decir, pero no le salen las palabras. Estructura con mucha dificultad. Si sigue en el programa, puede llegar a '+toward+' de 25, que ya es '+towardBand+'. Es una proyección.';
   }
@@ -2288,21 +2291,20 @@ function informeView(s) {
   const gain = close - start;
   const atTop = close >= 25;
   const toward = projectOral(start, close, s);
-  const goBand = close >= 24 ? 'C1' : bandOfOral(toward);
+  const goBand = close >= 24 ? 'C1' : bandOfReport(toward);
   const samePace = toward === Math.min(25, close + (gain > 0 ? gain : 1));
-  const bandNow = bandOfOral(close);
+  const bandNow = bandOfReport(close);
   const bandNext = bandAhead(close, toward);
-  const nextAt = bandNow === 'A1' ? 11 : bandNow === 'A2' ? 16 : bandNow === 'B1' ? 21 : bandNow === 'B2' ? 24 : null;
+  const nextAt = bandNow === 'A1' ? 11 : bandNow === 'A2' ? 16 : bandNow === 'B1' ? 21 : null;
   const falta = nextAt == null ? 0 : nextAt - close;
   const picture = s.name === 'Alonso Barrantes'
     ? 'Se hace entender, genera ideas, sabe lo que quiere decir, pero no le salen las palabras. Estructura con mucha dificultad. No habla en frases largas o continuas.'
-    : ({ A1: 'Dice palabras y frases muy cortas si le dan tiempo.', A2: 'Dice frases cortas y se le entiende.', B1: 'Cuenta algo completo, seguido, sin que haya que ayudarle en cada frase.', B2: 'Sostiene el detalle de lo que dice.', 'B2+': 'Está en el tramo alto. La próxima escala es C1.' })[bandNow];
+    : ({ A1: 'Dice palabras y frases muy cortas si le dan tiempo.', A2: 'Dice frases cortas y se le entiende.', B1: 'Cuenta algo completo, seguido, sin que haya que ayudarle en cada frase.', B2: 'Sostiene el detalle de lo que dice.' })[bandNow];
   const bands = [
     ['A1', 'Hasta 10', 'Dice palabras y frases muy cortas si le dan tiempo.'],
     ['A2', 'De 11 a 15', 'Dice frases cortas y se le entiende.'],
     ['B1', 'De 16 a 20', 'Cuenta algo completo, seguido, sin que haya que ayudarle en cada frase.'],
-    ['B2', 'De 21 a 23', 'Sostiene el detalle de lo que dice. La banda siguiente es B2+.'],
-    ['B2+', 'De 24 a 25', 'Tramo alto de B2. La próxima escala es C1.']
+    ['B2', 'De 21 a 25', 'Sostiene el detalle de lo que dice.']
   ];
   const bandRows = bands.map(row => {
     const here = row[0] === bandNow;
@@ -2312,13 +2314,13 @@ function informeView(s) {
   const pack = recordedFives(s);
   const closeFive = kamukReport ? novFive(s) : fiveForMedia(s);
   const startTable = '<table><tr><th>KPI</th><th>A partir de la descripción de inicio</th></tr>'+ORAL_NAMES.map(name => '<tr><td>'+name+'</td><td>'+esc(startExplain(s, name))+'</td></tr>').join('')+'</table><p>El '+start+' de 25 es el aproximado que sale de esa descripción.</p>';
-  const paso = falta === 1 ? ' Le faltó un punto para pasar.' : falta > 1 ? ' Le faltan '+falta+' puntos para la banda siguiente.' : bandNow === 'B2+' ? ' Está en B2+. La próxima escala es C1.' : bandNow === 'B2' ? ' Sigue en B2. La banda siguiente es B2+.' : '';
-  const novBand = bandOfOral(novScore);
+  const paso = falta === 1 ? ' Le faltó un punto para pasar.' : falta > 1 ? ' Le faltan '+falta+' puntos para la banda siguiente.' : bandNow === 'B2' ? ' Está en la banda más alta de esta prueba.' : '';
+  const novBand = bandOfReport(novScore);
   const novGain = novScore - start;
   const subida = !kamukReport
     ? (start === close ? 'La evaluación da '+close+' de 25.' : 'De '+start+' pasó a '+close+'.')
     : novGain > 0
-    ? 'Del '+start+' del test de entrada pasó a '+novScore+'. Son '+novGain+' puntos'+(bandOfOral(start)===novBand ? ', dentro del mismo '+novBand : '')+'.'
+    ? 'Del '+start+' del test de entrada pasó a '+novScore+'. Son '+novGain+' puntos'+(bandOfReport(start)===novBand ? ', dentro del mismo '+novBand : '')+'.'
     : novGain < 0
       ? 'Del '+start+' del test de entrada pasó a '+novScore+'.'
       : (novScore >= 25
@@ -2362,15 +2364,15 @@ function informeView(s) {
   const nowWhen = kamukReport ? (s.out === '2026-07-20' ? '20 de julio' : closeLong(s)) : (lastEv ? when(lastEv.at, true) : '—');
   const fromLong = kamukReport ? 'Lunes 20 de julio de 2026 · test de entrada' : (firstEv ? when(firstEv.at)+' · evaluación' : '—');
   const nowLong = kamukReport ? 'Lunes 9 de noviembre de 2026' : (lastEv ? when(lastEv.at) : '—');
-  const lead = kamukReport ? movimiento(shown) : (start === close ? primerNombre(s.name)+' tiene '+close+' de 25, '+bandOfOral(close)+'.' : movimiento(shown));
+  const lead = kamukReport ? movimiento(shown) : (start === close ? primerNombre(s.name)+' tiene '+close+' de 25, '+bandOfReport(close)+'.' : movimiento(shown));
   const nine = kamukReport ? (closeFive ? closeSum : novScore) : close;
-  const nineBand = kamukReport ? bandOfOral(nine) : bandNow;
+  const nineBand = kamukReport ? bandOfReport(nine) : bandNow;
   const showNov = !(kamukReport && s.out === '2026-07-20');
   const finRec = kamukReport && s.out !== '2026-07-20' ? finalRecord(s) : null;
   const finFive = finRec ? kpis.map(c => [c.name, Number(finRec.scores[c.id])]) : null;
   const finTotal = finFive ? finFive.reduce((a, x) => a + Number(x[1]), 0) : null;
   const finBlock = finFive
-    ? '<h2>'+closeLong(s)+'</h2><p class="who">Evaluación final</p><div class="score"><b>'+finTotal+'</b><span>de 25<br>'+bandOfOral(finTotal)+'</span></div>'+bars(finFive, (n, v) => ahoraSay(n, v))+'<div class="sum">'+finFive.map(x => x[1]).join(' + ')+' = '+finTotal+'</div>'
+    ? '<h2>'+closeLong(s)+'</h2><p class="who">Evaluación final</p><div class="score"><b>'+finTotal+'</b><span>de 25<br>'+bandOfReport(finTotal)+'</span></div>'+bars(finFive, (n, v) => ahoraSay(n, v))+'<div class="sum">'+finFive.map(x => x[1]).join(' + ')+' = '+finTotal+'</div>'
     : '';
   const novHtml = showNov
     ? '<h2>Dónde está</h2><p class="who">'+nowLong+'</p><div class="score"><b>'+nine+'</b><span>de 25<br>'+(kamukReport ? nineBand+' · 9 de noviembre' : bandNow+' · medición')+'</span></div><p>'+subida+(nine === 15 && s.name === 'Alonso Barrantes' ? ' Sigue en el último punto de esa banda. Con uno más, 16, empezaría B1.' : '')+'</p>'+(s.name === 'Alonso Barrantes' ? '<p>En ese cierre se hace entender y genera ideas. Sabe lo que quiere decir, pero no le salen las palabras. Estructura con mucha dificultad. No habla en frases largas o continuas. El 3 de estructura del inicio no se lee como que ya organiza: ese 3 es solo secuencia funcional.</p>' : '')+closeBlock+(finNote ? '<div class="note close"><b>Nota de cierre</b>'+esc(finNote)+'</div>' : '')
@@ -2378,8 +2380,8 @@ function informeView(s) {
   const timeline = kamukReport
     ? (s.out === '2026-07-20'
       ? '<ul class="tl"><li class="key"><span class="dot"></span><b>20 jul</b><div>Descripción de inicio<em>'+start+' de 25 · entra en la nota</em></div></li></ul>'
-      : '<ul class="tl"><li class="key"><span class="dot"></span><b>20 jul</b><div>Descripción de inicio<em>'+start+' de 25 · entra en la nota</em></div></li><li><span class="dot"></span><b>25 ago</b><div>Conversación libre<em>1:40 pm</em></div></li><li><span class="dot"></span><b>26 oct</b><div>Conversación libre<em>10:20 am</em></div></li><li class="key"><span class="dot"></span><b>9 nov</b><div>Medición<em>'+nine+' de 25 · '+nineBand+'</em></div></li>'+(finRec ? '<li class="key"><span class="dot"></span><b>'+closeShort(s)+'</b><div>Evaluación final<em>'+finTotal+' de 25 · '+bandOfOral(finTotal)+'</em></div></li>' : '')+'</ul>')
-    : '<ul class="tl">'+evals.map((r, i) => { const oral = oralSumOf(r); const edge = i === 0 || i === evals.length - 1; return '<li'+(edge ? ' class="key"' : '')+'><span class="dot"></span><b>'+esc(when(r.at))+'</b><div>'+esc(r.prueba || 'Evaluación')+'<em>'+(oral != null ? oral+' de 25 · '+bandOfOral(oral) : '')+'</em></div></li>'; }).join('')+'</ul>';
+      : '<ul class="tl"><li class="key"><span class="dot"></span><b>20 jul</b><div>Descripción de inicio<em>'+start+' de 25 · entra en la nota</em></div></li><li><span class="dot"></span><b>25 ago</b><div>Conversación libre<em>1:40 pm</em></div></li><li><span class="dot"></span><b>26 oct</b><div>Conversación libre<em>10:20 am</em></div></li><li class="key"><span class="dot"></span><b>9 nov</b><div>Medición<em>'+nine+' de 25 · '+nineBand+'</em></div></li>'+(finRec ? '<li class="key"><span class="dot"></span><b>'+closeShort(s)+'</b><div>Evaluación final<em>'+finTotal+' de 25 · '+bandOfReport(finTotal)+'</em></div></li>' : '')+'</ul>')
+    : '<ul class="tl">'+evals.map((r, i) => { const oral = oralSumOf(r); const edge = i === 0 || i === evals.length - 1; return '<li'+(edge ? ' class="key"' : '')+'><span class="dot"></span><b>'+esc(when(r.at))+'</b><div>'+esc(r.prueba || 'Evaluación')+'<em>'+(oral != null ? oral+' de 25 · '+bandOfReport(oral) : '')+'</em></div></li>'; }).join('')+'</ul>';
   const shareText = informeText(s);
   const phone = String(PHONE[s.name] || '').replace(/\D/g, '');
   const vid = studentVideo(s);
@@ -2391,12 +2393,12 @@ function informeView(s) {
     '<h1>'+esc(s.name)+'</h1>'+
     '<p class="who">'+esc(placeLine)+'</p>'+
     '<p class="lead">'+esc(lead)+'</p>'+
-    '<section class="hero"><div class="hc"><span>De dónde viene</span><b>'+bandOfOral(start)+'</b><small>'+start+' de 25 · '+fromWhen+'</small></div><div class="hc"><span>Dónde está</span><b>'+bandNow+'</b><small>'+close+' de 25 · '+nowWhen+'</small></div><div class="hc next"><span>Para dónde va</span><b>'+goBand+'</b><small>'+(atTop ? close : toward)+' de 25 · proyección</small></div></section>'+
-    '<h2>Análisis</h2><p>'+esc(kamukReport ? analisisDe(shown) : primerNombre(s.name)+' queda en '+close+' de 25, '+bandOfOral(close)+', con la evaluación del '+(lastEv ? when(lastEv.at, true) : '—')+'.')+'</p>'+
+    '<section class="hero"><div class="hc"><span>De dónde viene</span><b>'+bandOfReport(start)+'</b><small>'+start+' de 25 · '+fromWhen+'</small></div><div class="hc"><span>Dónde está</span><b>'+bandNow+'</b><small>'+close+' de 25 · '+nowWhen+'</small></div><div class="hc next"><span>Para dónde va</span><b>'+goBand+'</b><small>'+(atTop ? close : toward)+' de 25 · proyección</small></div></section>'+
+    '<h2>Análisis</h2><p>'+esc(kamukReport ? analisisDe(shown) : primerNombre(s.name)+' queda en '+close+' de 25, '+bandOfReport(close)+', con la evaluación del '+(lastEv ? when(lastEv.at, true) : '—')+'.')+'</p>'+
     '<h2>Qué significa</h2><p>'+esc(queSignifica(shown))+'</p>'+
     '<div class="scale">'+bandCards+'</div>'+
     '<h2>Cuadro de referencia</h2>'+referenceChart(first, bandNow, bandNext, true)+
-    (kamukReport ? '<h2>De dónde viene</h2><p class="who">'+fromLong+'</p><div class="score"><b>'+start+'</b><span>de 25<br>'+bandOfOral(start)+'</span></div>'+(iniNote ? '<p>Entró con '+start+' de 25. '+esc(iniNote)+'</p>' : '<p>Entró con '+start+' de 25.</p>')+startBlock+(iniNote ? '<div class="note"><b>Nota de inicio</b>'+esc(iniNote)+'</div>' : '') : '')+
+    (kamukReport ? '<h2>De dónde viene</h2><p class="who">'+fromLong+'</p><div class="score"><b>'+start+'</b><span>de 25<br>'+bandOfReport(start)+'</span></div>'+(iniNote ? '<p>Entró con '+start+' de 25. '+esc(iniNote)+'</p>' : '<p>Entró con '+start+' de 25.</p>')+startBlock+(iniNote ? '<div class="note"><b>Nota de inicio</b>'+esc(iniNote)+'</div>' : '') : '')+
     novHtml+
     finBlock+
     savedEvalCards(s)+
@@ -2411,8 +2413,8 @@ function groupCohortRows() {
     const close = Number(s.close);
     const start = Number(s.start);
     const toward = projectOral(start, close, s);
-    const band = bandOfOral(close);
-    const next = close === 10 ? 'A2' : close === 15 ? 'B1' : close === 20 ? 'B2' : close === 23 ? 'B2+' : '';
+    const band = bandOfReport(close);
+    const next = close === 10 ? 'A2' : close === 15 ? 'B1' : close === 20 ? 'B2' : '';
     const five = fiveForMedia(s);
     return {
       name: s.name,
@@ -2420,8 +2422,8 @@ function groupCohortRows() {
       close: close,
       toward: toward,
       band: band,
-      startBand: bandOfOral(start),
-      towardBand: band === 'B2+' ? 'C1' : bandOfOral(toward),
+      startBand: bandOfReport(start),
+      towardBand: bandOfReport(toward),
       marks: five ? five.map(x => x[1]).join(' · ') : '',
       next: next,
       gain: close - start,
@@ -2437,15 +2439,16 @@ function groupCohortRows() {
 function cohorteLead(rows) {
   const yaB2 = rows.filter(r => r.startBand === 'B2' || r.startBand === 'B2+').length;
   const up = rows.filter(r => r.gain > 0).length;
-  const jumped = rows.filter(r => r.gain > 0 && r.startBand !== r.band).length;
+  const mismaBanda = (a, b) => (a === 'B2+' ? 'B2' : a) === (b === 'B2+' ? 'B2' : b);
+  const jumped = rows.filter(r => r.gain > 0 && !mismaBanda(r.startBand, r.band)).length;
   const held = rows.filter(r => r.gain === 0);
   const heldTop = held.filter(r => r.close >= 24).length;
   const quietB1 = held.filter(r => r.band === 'B1').map(r => r.name);
   const quietSay = quietB1.length > 1 ? quietB1.slice(0, -1).join(', ')+' y '+quietB1[quietB1.length - 1] : quietB1.join('');
   const down = rows.filter(r => r.gain < 0).map(r => r.name.split(' ').slice(0, 2).join(' ')+' bajó de '+r.start+' a '+r.close);
   const h = groupHeadline100(rows);
-  const ahoraPlus = rows.filter(r => r.band === 'B2+').length;
-  return yaB2+' ya entraron en B2, por eso el promedio pasó de '+h.start+' a '+h.now+'. '+(ahoraPlus ? ahoraPlus+(ahoraPlus === 1 ? ' está' : ' están')+' en B2+. Su próxima escala es C1. ' : '')+up+' subieron de nota. '+jumped+' cambiaron de banda. '+held.length+' sostuvieron su número'+(heldTop ? ', '+heldTop+' de ellos en B2+' : '')+'. '+(quietSay ? quietSay+' sostuvieron B1. ' : '')+down.join('. ')+'.';
+  return yaB2+' ya entraron en B2, por eso el promedio pasó de '+h.start+' a '+h.now+'. '+up+' subieron de nota. '+jumped+' cambiaron de banda. '+held.length+' sostuvieron su número'+(heldTop ? ', '+heldTop+' de ellos en el tope de la prueba' : '')+'. '+(quietSay ? quietSay+' sostuvieron B1. ' : '')+down.join('. ')+'.';
+
 }
 function oralOn100(n) {
   return Math.round(Number(n) / 25 * 100);
@@ -2526,8 +2529,8 @@ function groupJourneyChart(start, now, toward) {
   return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Grupo sobre 100: de dónde viene '+pts[0].value+', dónde está '+pts[1].value+', proyección '+pts[2].value+'">'+grid+area+solid+dash+lifts+dots+'</svg>';
 }
 function groupBandDistributionChart(rows) {
-  const order = ['A1', 'A2', 'B1', 'B2', 'B2+', 'C1'];
-  const countAt = fn => order.map(b => rows.filter(r => fn(r) === b).length);
+  const order = ['A1', 'A2', 'B1', 'B2'];
+  const countAt = fn => order.map(b => rows.filter(r => { const v = fn(r); return v === b || (b === 'B2' && (v === 'B2+' || v === 'C1')); }).length);
   const startC = countAt(r => r.startBand);
   const nowC = countAt(r => r.band);
   const towardC = countAt(r => r.towardBand);
@@ -2544,7 +2547,8 @@ function executiveReportView() {
   const anyFinal = students.some(s => s.home !== 'privado' && finalRecord(s));
   const h = groupHeadline100(rows);
   const up = rows.filter(r => r.gain > 0).length;
-  const jumped = rows.filter(r => r.gain > 0 && r.startBand !== r.band).length;
+  const mismaBanda = (a, b) => (a === 'B2+' ? 'B2' : a) === (b === 'B2+' ? 'B2' : b);
+  const jumped = rows.filter(r => r.gain > 0 && !mismaBanda(r.startBand, r.band)).length;
   const held = rows.filter(r => r.gain === 0).length;
   const near = rows.filter(r => r.next).map(r => r.name.split(' ').slice(0, 2).join(' ')+', a un punto de '+r.next);
   const topNow = rows.filter(r => r.close >= 24);
@@ -2565,13 +2569,13 @@ function executiveReportView() {
     'La misma prueba, sobre 100: '+h.start+' → '+h.now+' → '+h.toward+'.',
     up+' subieron, '+jumped+' cambiaron de banda y '+held+' sostuvieron su nota.',
     (near.length ? 'A un punto de la banda siguiente: '+near.join('; ')+'.' : 'Nadie queda a un solo punto de la banda siguiente.'),
-    (topNow.length ? topNow.length+' ya están en B2+: '+topNow.map(r => r.name.split(' ')[0]).join(', ')+'. Su próxima escala es C1.' : '')
+    (topNow.length ? topNow.length+' ya están en el tramo más alto de la prueba: '+topNow.map(r => r.name.split(' ')[0]).join(', ')+'.' : '')
   ].filter(Boolean);
   const plan = [
     'Cerrar evaluaciones finales, reportes y videos pendientes antes de la entrega de notas.',
     (near.length ? 'Sesión focal en quien está a un punto de la banda siguiente: '+near.map(r => r.split(',')[0]).join(', ')+'.' : 'Mantener el ritmo de evaluación hasta cerrar noviembre.'),
     'Reforzar en grupo '+floorKpi[0]+' (promedio '+floorKpi[1]+'/5) y el otro KPI más bajo entre Estructura y Respuesta en las próximas conversaciones.',
-    'Sostener a quienes ya están en B2 o B2+ y empujar la proyección grupal hacia '+h.toward+' sobre 100.',
+    'Sostener a quienes ya están en B2 y empujar la proyección grupal hacia '+h.toward+' sobre 100.',
     (rows.some(r => r.gain < 0) ? 'Seguimiento cercano a quien bajó respecto al test de entrada.' : 'Consolidar a quien sostuvo su nota sin perder el avance del piloto.')
   ];
   const projText = 'En cuatro meses el grupo pasó de '+h.start+' a '+h.now+' sobre 100. Si cada estudiante sigue el ritmo de su medición, la proyección del grupo queda en '+h.toward+' sobre 100.';
@@ -2594,34 +2598,35 @@ function executiveReportView() {
     '</article>';
 }
 function groupBandBlocks(rows, anyFinal) {
-  const order = ['A1', 'A2', 'B1', 'B2', 'B2+'];
-  const range = { A1: 'Hasta 10', A2: 'De 11 a 15', B1: 'De 16 a 20', B2: 'De 21 a 23', 'B2+': 'De 24 a 25' };
+  const order = ['A1', 'A2', 'B1', 'B2'];
+  const range = { A1: 'Hasta 10', A2: 'De 11 a 15', B1: 'De 16 a 20', B2: 'De 21 a 25' };
   return order.map(name => {
-    const list = rows.filter(r => r.band === name).sort((a, b) => b.close - a.close || a.name.localeCompare(b.name));
+    const list = rows.filter(r => r.band === name || (name === 'B2' && (r.band === 'B2+' || r.band === 'C1'))).sort((a, b) => b.close - a.close || a.name.localeCompare(b.name));
     const body = list.length
       ? '<table><tr><th>Estudiante</th><th>'+(anyFinal ? 'Cierre' : '9 nov')+'</th><th></th></tr>'+list.map(r => {
         const bubble = r.gain ? '<b class="moved">'+(r.gain > 0 ? '+' : '−')+Math.abs(r.gain)+'</b>' : '';
-        return '<tr class="'+(r.next ? 'near' : '')+'"><td>'+esc(r.name)+bubble+'</td><td class="n">'+r.close+'</td><td>'+[r.marks, r.alto ? 'Entró en B2+' : '', r.next ? 'A 1 punto de '+r.next : ''].filter(Boolean).join(' · ')+'</td></tr>';
+        return '<tr class="'+(r.next ? 'near' : '')+'"><td>'+esc(r.name)+bubble+'</td><td class="n">'+r.close+'</td><td>'+[r.marks, r.alto ? 'Entró en el tramo alto' : '', r.next ? 'A 1 punto de '+r.next : ''].filter(Boolean).join(' · ')+'</td></tr>';
       }).join('')+'</table>'
       : '<p>Nadie está en esta banda.</p>';
-    return '<div class="band g-'+bandSlug(name)+'"><em>'+range[name]+'</em><h3>'+name+'</h3>'+body+'</div>';
+    return '<div class="band g-'+name.toLowerCase()+'"><em>'+range[name]+'</em><h3>'+name+'</h3>'+body+'</div>';
   }).join('');
 }
 function groupView() {
   const rows = groupCohortRows();
   const anyFinal = students.some(s => s.home !== 'privado' && finalRecord(s));
-  const order = ['A1', 'A2', 'B1', 'B2', 'B2+'];
-  const range = { A1: 'Hasta 10', A2: 'De 11 a 15', B1: 'De 16 a 20', B2: 'De 21 a 23', 'B2+': 'De 24 a 25' };
-  const counts = order.map(name => rows.filter(r => r.band === name).length);
+  const order = ['A1', 'A2', 'B1', 'B2'];
+  const range = { A1: 'Hasta 10', A2: 'De 11 a 15', B1: 'De 16 a 20', B2: 'De 21 a 25' };
+  const counts = order.map(name => rows.filter(r => r.band === name || (name === 'B2' && (r.band === 'B2+' || r.band === 'C1'))).length);
   const shown = bandOn ? order.filter(name => name === bandOn) : order;
   const blocks = shown.map(name => {
-    const list = rows.filter(r => r.band === name).sort((a, b) => b.close - a.close || a.name.localeCompare(b.name));
+    const list = rows.filter(r => r.band === name || (name === 'B2' && (r.band === 'B2+' || r.band === 'C1'))).sort((a, b) => b.close - a.close || a.name.localeCompare(b.name));
     const body = list.length
-      ? '<table><tr><th>Estudiante</th><th>'+(anyFinal ? 'Cierre' : '9 nov')+'</th><th></th></tr>'+list.map(r => { const bubble = r.gain ? '<b class="moved">'+(r.gain > 0 ? '+' : '−')+Math.abs(r.gain)+'</b>' : ''; return '<tr class="'+(r.next ? 'near' : '')+'"><td>'+esc(r.name)+bubble+'</td><td class="n">'+r.close+'</td><td>'+[r.marks, r.alto ? 'Entró en B2+' : '', r.next ? 'A 1 punto de '+r.next : ''].filter(Boolean).join(' · ')+'</td></tr>'; }).join('')+'</table>'
+      ? '<table><tr><th>Estudiante</th><th>'+(anyFinal ? 'Cierre' : '9 nov')+'</th><th></th></tr>'+list.map(r => { const bubble = r.gain ? '<b class="moved">'+(r.gain > 0 ? '+' : '−')+Math.abs(r.gain)+'</b>' : ''; return '<tr class="'+(r.next ? 'near' : '')+'"><td>'+esc(r.name)+bubble+'</td><td class="n">'+r.close+'</td><td>'+[r.marks, r.alto ? 'Entró en el tramo alto' : '', r.next ? 'A 1 punto de '+r.next : ''].filter(Boolean).join(' · ')+'</td></tr>'; }).join('')+'</table>'
       : '<p>Nadie está en esta banda.</p>';
-    return '<div class="band g-'+bandSlug(name)+'"><em>'+range[name]+'</em><h3>'+name+'</h3>'+body+'</div>';
+    const tone = name.toLowerCase();
+    return '<div class="band g-'+tone+'"><em>'+range[name]+'</em><h3>'+name+'</h3>'+body+'</div>';
   }).join('');
-  const chips = order.map((name, i) => '<button type="button" class="c-'+bandSlug(name)+(bandOn===name?' on':'')+'" data-band="'+name+'">'+name+' '+counts[i]+'</button>').join('');
+  const chips = order.map((name, i) => '<button type="button" class="c-'+name.toLowerCase()+(bandOn===name?' on':'')+'" data-band="'+name+'">'+name+' '+counts[i]+'</button>').join('');
   const back = bandOn ? '<button type="button" class="all" id="all-bands">Todas las bandas</button>' : '';
   const n = bandOn ? counts[order.indexOf(bandOn)] : 0;
   const title = bandOn ? bandOn : '10.º A & B Kamuk';
@@ -2923,14 +2928,10 @@ const CEFR = [
     'Escribe un texto fluido y un informe o un resumen que deja las ideas que importan.']
 ];
 function referenceChart(first, bandNow, bandNext, known) {
-  const here = bandNow === 'B2+' ? 'B2' : bandNow;
-  const laterKey = bandNext === 'B2+' ? 'B2' : bandNext;
   const body = CEFR.map(r => {
-    const now = r[0] === here;
-    const later = r[0] === laterKey && bandNext !== bandNow;
-    const hereSay = bandNow === 'B2+' ? 'Aquí está '+esc(first)+' · B2+' : 'Aquí está '+esc(first);
-    const laterSay = bandNext === 'B2+' ? 'Aquí estará '+esc(first)+' · B2+' : 'Aquí estará '+esc(first);
-    const pins = known ? ((now ? '<b class="pin now">'+hereSay+'</b>' : '')+(later ? '<b class="pin later">'+laterSay+'</b>' : '')) : '';
+    const now = r[0] === bandNow;
+    const later = r[0] === bandNext;
+    const pins = known ? ((now ? '<b class="pin now">Aquí está '+esc(first)+'</b>' : '')+(later ? '<b class="pin later">Aquí estará '+esc(first)+'</b>' : '')) : '';
     const mark = known ? (now ? ' class="now"' : later ? ' class="later"' : '') : '';
     return '<tr'+mark+'><td class="lv">'+r[0]+'<span>'+esc(r[1])+'</span>'+pins+'</td><td>'+esc(r[2])+'</td><td>'+esc(r[3])+'</td><td>'+esc(r[4])+'</td><td>'+esc(r[5])+'</td><td>'+esc(r[6])+'</td></tr>';
   }).join('');
@@ -3096,8 +3097,7 @@ function inicioAhora(s, opts) {
     const circle = i === 2
       ? '<circle cx="'+cx+'" cy="'+cy+'" r="7" fill="#F5EFFC" stroke="#7C3AED" stroke-width="3" stroke-dasharray="3 2"/>'
       : '<circle cx="'+cx+'" cy="'+cy+'" r="7" fill="#fff" stroke="#5B0FA8" stroke-width="3"/>';
-    const mark = (i === 2 && Number(j.now) >= 24) ? 'C1' : (p.value+' '+bandOfOral(p.value));
-    const num = show ? '<text x="'+tx+'" y="'+(cy - (i === 1 ? 16 : 8))+'" text-anchor="'+anchor+'" font-size="18" font-weight="700" fill="#5B0FA8">'+mark+'</text>' : '';
+    const num = show ? '<text x="'+tx+'" y="'+(cy - (i === 1 ? 16 : 8))+'" text-anchor="'+anchor+'" font-size="18" font-weight="700" fill="#5B0FA8">'+((j.now >= 24 && i === 2) ? 'C1' : p.value)+'</text>' : '';
     return circle + num + '<text x="'+cx+'" y="'+(H - 18)+'" text-anchor="middle" font-size="13" fill="#1F2937">'+p.label+'</text>';
   }).join('');
   const path = whereWillBe(j.start, j.now, j.toward);
@@ -3106,16 +3106,11 @@ function inicioAhora(s, opts) {
   return svg+'<p>'+path+'</p>';
 }
 function whereWillBe(start, now, toward) {
-  const here = bandOfOral(now);
-  const from = bandOfOral(start);
-  if (here === 'B2+') {
-    const opened = from === 'B2' ? 'Inició en B2 y está en B2+, '+now+' de 25.' : (Number(now) === Number(start) ? 'Sigue en B2+, '+now+' de 25.' : 'Está en B2+, '+now+' de 25.');
-    return opened+' La próxima escala es C1. Esta prueba no mide más arriba de 25.';
-  }
+  if (Number(now) >= 25) return Number(now) === Number(start) ? 'Sostuvo el 25 sobre 25. Esta prueba no mide más arriba. B2+ se entiende como C1.' : 'Ya tiene 25 sobre 25, B2. B2+ se entiende como C1.';
   const ahead = bandAhead(now, toward);
-  const landed = bandOfOral(toward);
+  const landed = bandOfReport(toward);
   if (ahead !== landed) {
-    return 'El siguiente queda en '+toward+' sobre 25. La franja siguiente es '+ahead+'.';
+    return 'El siguiente queda en '+toward+' sobre 25. '+(ahead === 'C1' ? 'B2+ se entiende como C1.' : 'La franja siguiente es '+ahead+'.');
   }
   const place = parentLevel(toward);
   const gain = Number(now) - Number(start);
@@ -3159,6 +3154,12 @@ function bandOfMean(mean) {
   if (mean < 1.5) return 'A1';
   if (mean < 3.5) return 'A2';
   if (mean < 5.5) return 'B1';
+  return 'B2';
+}
+function bandOfReport(n) {
+  if (n <= 10) return 'A1';
+  if (n <= 15) return 'A2';
+  if (n <= 20) return 'B1';
   return 'B2';
 }
 function bandOfOral(n) {
