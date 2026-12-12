@@ -2437,7 +2437,7 @@ function informeView(s) {
     '<h2>Análisis</h2><p>'+esc(kamukReport ? analisisDe(shown) : primerNombre(s.name)+' queda en '+close+' de 25, '+bandOfReport(close)+', con la evaluación del '+(lastEv ? when(lastEv.at, true) : '—')+'.')+'</p>'+
     '<h2>Qué significa</h2><p>'+esc(queSignifica(shown))+'</p>'+
     '<div class="scale">'+bandCards+'</div>'+
-    '<h2>Cuadro de referencia</h2>'+referenceChart(first, bandNow, bandNext, true, bandOfReport(start))+
+    '<h2>Cuadro de referencia</h2>'+referenceChart(first, bandNow, goBand, true, bandOfReport(start))+
     (kamukReport ? '<h2>De dónde viene</h2><p class="who">'+fromLong+'</p><div class="score"><b>'+start+'</b><span>de 25<br>'+bandOfReport(start)+'</span></div>'+(iniNote ? '<p>Entró con '+start+' de 25. '+esc(iniNote)+'</p>' : '<p>Entró con '+start+' de 25.</p>')+startBlock+(iniNote ? '<div class="note"><b>Nota de inicio</b>'+esc(iniNote)+'</div>' : '') : '')+
     novHtml+
     finBlock+
@@ -3255,7 +3255,7 @@ const CEFR = [
 ];
 function referenceChart(first, bandNow, bandNext, known, bandFrom) {
   const here = bandNow === 'B2+' ? 'B2' : bandNow;
-  const go = bandNext === 'B2+' ? 'C1' : bandNext;
+  const go = bandNext === 'B2+' ? 'B2' : bandNext;
   const from = bandFrom === 'B2+' ? 'B2' : (bandFrom || '');
   const body = CEFR.map(r => {
     const now = r[0] === here;
@@ -3283,10 +3283,10 @@ function competenciesView(s, wins) {
   }
   const toward = projectOral(start, close, s);
   const bandNow = bandOfOral(close);
-  const bandNext = bandAhead(close, toward);
+  const goBand = close >= 24 ? 'C1' : bandOfReport(toward);
   return winOf(s, wins, 'Competencias de inglés · '+s.section)+
     '<section class="gblock"><h2>Cuadro de referencia</h2>'+
-    referenceChart(first, bandNow, bandNext, known, isNaN(start) ? '' : bandOfReport(start))+'</section>';
+    referenceChart(first, bandNow, goBand, known, isNaN(start) ? '' : bandOfReport(start))+'</section>';
 }
 function when(iso, dateOnly) {
   const opt = { day:'numeric', month:'short', year:'numeric', timeZone:'America/Costa_Rica' };
