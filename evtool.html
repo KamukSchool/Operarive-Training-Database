@@ -254,17 +254,30 @@
   .ctable td.lv { font-weight: 800; color: var(--blue-d); white-space: nowrap; width: 92px; }
   .ctable td.lv span { display: block; font-weight: 600; color: var(--muted); font-size: 12px; }
   .ctable tr.course td { background: var(--wash); }
+  .ctable tr.from { background: linear-gradient(180deg,#EDE4FF,#F8F4FF); }
   .ctable tr.now { background: var(--grad); }
-  .ctable tr.later { background: linear-gradient(90deg,#4C1D95,#7C3AED 55%,#A855F7); }
-  .ctable tr.now td,
-  .ctable tr.later td { background: transparent; color: #fff; border-top-color: rgba(255,255,255,.28); }
-  .ctable tr.now td.lv,
+  .ctable tr.go,
+  .ctable tr.later { background: linear-gradient(180deg,#FFE8C7,#FFF8EE); }
+  .ctable tr.from td,
+  .ctable tr.go td,
+  .ctable tr.later td { background: transparent; color: #1F2937; }
+  .ctable tr.now td { background: transparent; color: #fff; border-top-color: rgba(255,255,255,.28); }
+  .ctable tr.from td.lv,
+  .ctable tr.from td.lv span { color: #5B0FA8; }
+  .ctable tr.go td.lv,
+  .ctable tr.go td.lv span,
   .ctable tr.later td.lv,
-  .ctable tr.now td.lv span,
-  .ctable tr.later td.lv span { color: #fff; }
+  .ctable tr.later td.lv span { color: #C2410C; }
+  .ctable tr.now td.lv,
+  .ctable tr.now td.lv span { color: #fff; }
   .ctable td.lv .pin { display: block; width: max-content; max-width: 100%; margin-top: 8px; border-radius: 99px; padding: 3px 8px; font-size: 11px; font-weight: 700; letter-spacing: 0; text-transform: none; color: #fff; line-height: 1.35; }
+  .ctable td.lv .pin.from { background: #5B0FA8; color: #fff; }
   .ctable td.lv .pin.now { background: #fff; color: var(--blue-d); }
-  .ctable td.lv .pin.later { background: #fff; color: var(--blue); }
+  .ctable td.lv .pin.go,
+  .ctable td.lv .pin.later { background: #C2410C; color: #fff; }
+  .ctable tr.now td.lv .pin.from,
+  .ctable tr.now td.lv .pin.go,
+  .ctable tr.now td.lv .pin.later { background: #fff; color: var(--blue-d); }
   .pin-note { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; }
   .pin-note .pin { border-radius: 99px; padding: 3px 8px; font-size: 11px; font-weight: 700; color: #fff; }
   .pin-note .pin.later { background: var(--blue); }
@@ -2424,7 +2437,7 @@ function informeView(s) {
     '<h2>Análisis</h2><p>'+esc(kamukReport ? analisisDe(shown) : primerNombre(s.name)+' queda en '+close+' de 25, '+bandOfReport(close)+', con la evaluación del '+(lastEv ? when(lastEv.at, true) : '—')+'.')+'</p>'+
     '<h2>Qué significa</h2><p>'+esc(queSignifica(shown))+'</p>'+
     '<div class="scale">'+bandCards+'</div>'+
-    '<h2>Cuadro de referencia</h2>'+referenceChart(first, bandNow, bandNext, true)+
+    '<h2>Cuadro de referencia</h2>'+referenceChart(first, bandNow, bandNext, true, bandOfReport(start))+
     (kamukReport ? '<h2>De dónde viene</h2><p class="who">'+fromLong+'</p><div class="score"><b>'+start+'</b><span>de 25<br>'+bandOfReport(start)+'</span></div>'+(iniNote ? '<p>Entró con '+start+' de 25. '+esc(iniNote)+'</p>' : '<p>Entró con '+start+' de 25.</p>')+startBlock+(iniNote ? '<div class="note"><b>Nota de inicio</b>'+esc(iniNote)+'</div>' : '') : '')+
     novHtml+
     finBlock+
@@ -2689,7 +2702,7 @@ function executiveReportView() {
     '<h2>Análisis</h2><p>'+esc(analisis)+'</p>'+
     '<h2>Qué significa</h2><p>'+esc(significa)+'</p>'+
     '<div class="scale">'+bandCards+'</div>'+
-    '<h2>Cuadro de referencia</h2>'+referenceChart('el grupo', bandNow, bandNext, true)+
+    '<h2>Cuadro de referencia</h2>'+referenceChart('el grupo', bandNow, bandNext, true, bandStart)+
     '<h2>Inicial</h2><p class="who">Lunes 20 de julio de 2026</p><div class="score"><b>'+start100+'</b><span>'+bandStart+'</span></div><p>'+esc(inicialDice)+'</p>'+entryBars+
     '<h2>9 de noviembre</h2><p class="who">Lunes 9 de noviembre de 2026</p><div class="score"><b>'+nov100+'</b><span>'+novBand+'</span></div><p>'+esc(medioDice)+'</p>'+
     '<h2>Final</h2><p class="who">'+cierreLabel+' de 2026</p><div class="score"><b>'+close100+'</b><span>'+bandNow+'</span></div><p>'+esc(finalDice)+'</p>'+bars+
@@ -3240,13 +3253,17 @@ const CEFR = [
     'Presenta un argumento fluido, con una estructura que el oyente puede seguir.',
     'Escribe un texto fluido y un informe o un resumen que deja las ideas que importan.']
 ];
-function referenceChart(first, bandNow, bandNext, known) {
+function referenceChart(first, bandNow, bandNext, known, bandFrom) {
+  const here = bandNow === 'B2+' ? 'B2' : bandNow;
+  const go = bandNext === 'B2+' ? 'C1' : bandNext;
+  const from = bandFrom === 'B2+' ? 'B2' : (bandFrom || '');
   const body = CEFR.map(r => {
-    const now = r[0] === bandNow;
-    const later = r[0] === bandNext;
-    const pins = known ? ((now ? '<b class="pin now">Aquí está '+esc(first)+'</b>' : '')+(later ? '<b class="pin later">Aquí estará '+esc(first)+'</b>' : '')) : '';
-    const mark = known ? (now ? ' class="now"' : later ? ' class="later"' : '') : '';
-    return '<tr'+mark+'><td class="lv">'+r[0]+'<span>'+esc(r[1])+'</span>'+pins+'</td><td>'+esc(r[2])+'</td><td>'+esc(r[3])+'</td><td>'+esc(r[4])+'</td><td>'+esc(r[5])+'</td><td>'+esc(r[6])+'</td></tr>';
+    const now = r[0] === here;
+    const origin = !!(known && from && r[0] === from);
+    const later = !!(known && go && r[0] === go);
+    const pins = known ? ((origin ? '<b class="pin from">De dónde viene</b>' : '')+(now ? '<b class="pin now">Aquí está '+esc(first)+'</b>' : '')+(later ? '<b class="pin go">A dónde van</b>' : '')) : '';
+    const mark = now ? 'now' : (later ? 'go' : (origin ? 'from' : ''));
+    return '<tr'+(mark ? ' class="'+mark+'"' : '')+'><td class="lv">'+r[0]+'<span>'+esc(r[1])+'</span>'+pins+'</td><td>'+esc(r[2])+'</td><td>'+esc(r[3])+'</td><td>'+esc(r[4])+'</td><td>'+esc(r[5])+'</td><td>'+esc(r[6])+'</td></tr>';
   }).join('');
   return '<div class="twrap"><table class="ctable"><tr><th>Nivel</th><th>Comprensión auditiva</th><th>Comprensión de lectura</th><th>Interacción oral</th><th>Expresión oral</th><th>Expresión escrita</th></tr>'+body+'</table></div>'+
     '<p class="glead src" style="margin-top:14px">La referencia de estos niveles es la <a href="https://www.coe.int/en/web/common-european-framework-reference-languages/table-1-cefr-3.3-common-reference-levels-global-scale" target="_blank" rel="noopener">escala global del Marco común europeo de referencia</a>. Consejo de Europa, 2001, capítulo 3, cuadro 1.</p>';
@@ -3269,7 +3286,7 @@ function competenciesView(s, wins) {
   const bandNext = bandAhead(close, toward);
   return winOf(s, wins, 'Competencias de inglés · '+s.section)+
     '<section class="gblock"><h2>Cuadro de referencia</h2>'+
-    referenceChart(first, bandNow, bandNext, known)+'</section>';
+    referenceChart(first, bandNow, bandNext, known, isNaN(start) ? '' : bandOfReport(start))+'</section>';
 }
 function when(iso, dateOnly) {
   const opt = { day:'numeric', month:'short', year:'numeric', timeZone:'America/Costa_Rica' };
