@@ -367,7 +367,17 @@
   .informe .hc small { color:var(--muted); font-size:13px; }
   .informe .hc.next { border-color:var(--orange); background:#FFF7EC; }
   .informe .hc.next b { background:linear-gradient(90deg,#FF8A00,#E86A00); -webkit-background-clip:text; background-clip:text; }
+  .informe.lit .hc .row { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; }
+  .informe.lit .hc .row em { font-style:normal; font-weight:800; font-size:40px; line-height:1; letter-spacing:-.03em; }
+  .informe.lit .hc.b1 { background:linear-gradient(180deg,#EDE4FF,#F8F4FF); border-color:#7C3AED; }
+  .informe.lit .hc.b2 { background:linear-gradient(160deg,#5B0FA8,#7C3AED 42%,#D946EF 78%,#FF8A00); border-color:transparent; }
+  .informe.lit .hc.c1 { background:linear-gradient(180deg,#FFE8C7,#FFF8EE); border-color:#FF8A00; }
+  .informe.lit .hc.b1 b, .informe.lit .hc.b1 em { background:none; -webkit-background-clip:border-box; background-clip:border-box; -webkit-text-fill-color:#5B0FA8; color:#5B0FA8; }
+  .informe.lit .hc.b2 span, .informe.lit .hc.b2 small { color:rgba(255,255,255,.88); }
+  .informe.lit .hc.b2 b, .informe.lit .hc.b2 em { background:none; -webkit-background-clip:border-box; background-clip:border-box; -webkit-text-fill-color:#fff; color:#fff; }
+  .informe.lit .hc.c1 b, .informe.lit .hc.c1 em { background:none; -webkit-background-clip:border-box; background-clip:border-box; -webkit-text-fill-color:#C2410C; color:#C2410C; }
   .informe .scale { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:14px 0; }
+  .informe.lit .scale { grid-template-columns:repeat(3,1fr); }
   .informe .band { border:1px solid var(--line); border-radius:14px; padding:14px 16px; position:relative; }
   .informe .band h3 { margin:0; font-size:22px; } .informe .band em { font-style:normal; color:var(--muted); font-size:12px; font-weight:700; display:block; margin-bottom:6px; }
   .informe .band p { font-size:13px; margin:0; color:var(--muted); line-height:1.45; }
@@ -2649,7 +2659,6 @@ function executiveReportView() {
     : '';
   const picture = { A1: 'Dice palabras y frases muy cortas si le dan tiempo.', A2: 'Dice frases cortas y se le entiende.', B1: 'Cuenta algo completo, seguido, sin que haya que ayudarle en cada frase.', B2: 'Sostiene el detalle de lo que dice.' }[bandNow];
   const bands = [
-    ['A1', 'Hasta 10', 'Dice palabras y frases muy cortas si le dan tiempo.'],
     ['A2', 'De 11 a 15', 'Dice frases cortas y se le entiende.'],
     ['B1', 'De 16 a 20', 'Cuenta algo completo, seguido, sin que haya que ayudarle en cada frase.'],
     ['B2', 'De 21 a 25', 'Sostiene el detalle de lo que dice.']
@@ -2684,7 +2693,7 @@ function executiveReportView() {
     '<h1>10.º A &amp; B Kamuk</h1>'+
     '<p class="who">10.º A &amp; B · Cuatro meses, del 20 de julio al '+hasta+' de 2026</p>'+
     '<p class="lead">'+esc(lead)+'</p>'+
-    '<section class="hero"><div class="hc"><span>Inicial</span><b>'+start100+'</b><small>20 de julio · '+bandStart+'</small></div><div class="hc"><span>9 de noviembre</span><b>'+nov100+'</b><small>Medición · '+novBand+'</small></div><div class="hc"><span>Final</span><b>'+close100+'</b><small>'+cierreLabel+' · '+bandNow+'</small></div></section>'+
+    '<section class="hero"><div class="hc b1"><span>De dónde viene</span><div class="row"><b>'+start100+'</b><em>'+bandStart+'</em></div><small>20 de julio</small></div><div class="hc b2"><span>Dónde está</span><div class="row"><b>'+close100+'</b><em>'+bandNow+'</em></div><small>'+cierreLabel+'</small></div><div class="hc c1"><span>Dónde van</span><div class="row"><b>'+toward100+'</b><em>'+goBand+'</em></div><small>El siguiente paso</small></div></section>'+
     '<h2>Análisis</h2><p>'+esc(analisis)+'</p>'+
     '<h2>Qué significa</h2><p>'+esc(significa)+'</p>'+
     '<div class="scale">'+bandCards+'</div>'+
