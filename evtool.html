@@ -2085,24 +2085,44 @@ function primerNombre(name) {
   if ((p[0] === 'Juan' && p[1] === 'Pablo') || (p[0] === 'Ana' && p[1] === 'Luisa')) return p[0]+' '+p[1];
   return p[0];
 }
-function movimiento(s) {
-  const start = Number(s.start);
-  const close = Number(s.close);
-  const gain = close - start;
-  const from = bandOfReport(start);
-  const here = bandOfReport(close);
+function avancePadre(s) {
+  const startN = Number(s.start);
+  const closeN = Number(s.close);
+  const from = bandOfReport(startN);
+  const here = bandOfReport(closeN);
+  const go = destinationBand(closeN, projectOral(startN, closeN, s));
   const first = primerNombre(s.name);
-  if (gain < 0 && from !== here) return first+' pasó de '+start+' a '+close+'. Bajó de '+from+' a '+here+'.';
-  if (gain < 0) return first+' pasó de '+start+' a '+close+'. Sigue en '+here+'.';
-  if (from !== here && gain > 0) return first+' pasó de '+from+' a '+here+', del '+start+' al '+close+'.';
-  if (gain > 0) return first+' sigue en '+here+' y subió '+gain+(gain === 1 ? ' punto.' : ' puntos.');
-  return first+' '+sostuvoHecho(close, here);
+  if (closeN < startN) {
+    return {
+      lead: first+' pasó de '+startN+' a '+closeN+' y hoy está en '+here+'.',
+      full: first+' pasó de '+from+' a '+here+'. El número bajó. El trabajo de ahora es afirmar '+here+' y salir hacia '+go+'.'
+    };
+  }
+  if (from !== here) {
+    return {
+      lead: first+' se movió dentro de la escala: salió de '+from+' y entró en '+here+'. Hay avance. No se estancó. Está saliendo hacia '+go+'.',
+      full: first+' se movió dentro de la escala y cruzó de '+from+' a '+here+', del '+startN+' al '+closeN+'. '+here+' es el tramo donde ahora afirma lo que dice. Hay avance. No se estancó. El siguiente movimiento es salir de '+here+' hacia '+go+'.'
+    };
+  }
+  if (closeN > startN) {
+    return {
+      lead: first+' se movió dentro de '+here+', de '+startN+' a '+closeN+'. La letra sigue porque esa banda es un tramo. Hay avance. No se estancó. Está saliendo hacia '+go+'.',
+      full: first+' se movió dentro de '+here+': el oral pasó de '+startN+' a '+closeN+'. La letra no tuvo que cambiar para que hubiera avance. Una banda es un tramo, y dentro de ese tramo sí se movió. No se estancó. Está saliendo de '+here+' hacia '+go+'.'
+    };
+  }
+  if (closeN >= 25) {
+    return {
+      lead: first+' afirmó el 25, el tope de esta prueba. Hay avance. No se estancó. Está saliendo hacia '+go+'.',
+      full: first+' sostuvo el 25. Esta prueba no mide más arriba, y quedarse en el tope es avance: lo aprendido se afirmó. No se estancó. Está saliendo de '+here+' hacia '+go+'.'
+    };
+  }
+  return {
+    lead: first+' afirmó el '+closeN+' dentro de '+here+'. El número se quedó y lo aprendido también. Hay avance. No se estancó. Está saliendo hacia '+go+'.',
+    full: first+' sostuvo el '+closeN+' dentro de '+here+'. El número se quedó y lo aprendido también. Afirmar la banda es avance, no estancamiento. Está saliendo de '+here+' hacia '+go+'.'
+  };
 }
-function sostuvoHecho(n, band) {
-  if (n >= 25) return 'sostuvo el 25. Esta prueba no mide más arriba. El nivel de julio sigue en noviembre.';
-  if (n >= 24) return 'sostuvo el '+n+', en el tope de esta prueba. El nivel de julio sigue en noviembre.';
-  if (band === 'B2') return 'sostuvo el '+n+', B2. En cuatro meses el oral no bajó. El siguiente paso es C1.';
-  return 'sostuvo el '+n+', '+band+'. El número no subió. Lo que midió julio sigue en noviembre.';
+function movimiento(s) {
+  return avancePadre(s).lead;
 }
 const SAY_PASADO = {
   Ideas: [
@@ -2163,25 +2183,14 @@ const LE_CUESTA = {
   Respuesta: 'contestar rápido cuando le preguntan'
 };
 function queSignifica(s) {
-  const startN = Number(s.start);
-  const closeN = Number(s.close);
-  const here = bandOfReport(closeN);
-  const from = bandOfReport(startN);
-  const span = { A1: 'hasta 10', A2: 'de 11 a 15', B1: 'de 16 a 20', B2: 'de 21 a 25' };
+  const here = bandOfReport(Number(s.close));
   const means = {
-    A1: 'Ahí la frase todavía es corta y necesita tiempo.',
-    A2: 'Ahí ya se le entiende en frases cortas.',
-    B1: 'Ahí cuenta algo completo, seguido, sin ayuda en cada frase.',
-    B2: 'Ahí sostiene el detalle de lo que dice.'
+    A1: 'En esa banda la frase todavía es corta y necesita tiempo.',
+    A2: 'En esa banda ya se le entiende en frases cortas.',
+    B1: 'En esa banda cuenta algo completo, seguido, sin ayuda en cada frase.',
+    B2: 'En esa banda sostiene el detalle de lo que dice.'
   };
-  if (from !== here) return 'Pasó de '+from+' a '+here+'. '+means[here]+' '+here+' va '+span[here]+'. '+from+' ya quedó atrás. El siguiente paso es '+destinationBand(closeN, projectOral(startN, closeN, s))+'.';
-  if (closeN === startN) {
-    if (closeN >= 25) return 'Sigue en 25, el tope de esta prueba. '+means[here]+' El siguiente paso es C1.';
-    if (closeN >= 24) return 'Sigue en '+here+', '+span[here]+', en el tramo alto. '+means[here]+' El '+closeN+' de julio sigue en noviembre. El siguiente paso es '+destinationBand(closeN, projectOral(startN, closeN, s))+'.';
-    return 'Sigue en '+here+', '+span[here]+'. '+means[here]+' El número se sostuvo en '+closeN+'. El siguiente paso es '+destinationBand(closeN, projectOral(startN, closeN, s))+'.';
-  }
-  const go = destinationBand(closeN, projectOral(startN, closeN, s));
-  return 'Sigue en '+here+', '+span[here]+'. '+means[here]+' El número pasó de '+startN+' a '+closeN+' dentro de esa banda. El siguiente paso es '+go+'.';
+  return avancePadre(s).full+' '+(means[here] || '');
 }
 function giroDe(name, n) {
   const text = String(name || '');
@@ -2218,57 +2227,12 @@ function piezaBorde(s) {
 }
 function analisisDe(s) {
   const first = primerNombre(s.name);
-  const startN = Number(s.start);
   const closeN = Number(s.close);
-  const gainN = closeN - startN;
-  const here = bandOfReport(closeN);
-  const from = bandOfReport(startN);
-  const toward = projectOral(startN, closeN, s);
-  const company = companiaDe(s);
-  const quien = company && !fraseNota(s) ? first+', con '+company+',' : first;
-  let abre;
-  if (gainN > 0 && from !== here) {
-    abre = toma(s.name, [
-      quien+' salió de '+from+' y entró en '+here+'. El oral pasó de '+startN+' a '+closeN+'.',
-      'En estos cuatro meses '+first+' cruzó de '+from+' a '+here+', del '+startN+' al '+closeN+'.',
-      first+' ya no se queda en '+from+'. El '+closeLong(s)+' el oral da '+closeN+', '+here+'.',
-      'En '+first+' se movió la banda: '+startN+' en '+from+', '+closeN+' en '+here+'.'
-    ]);
-  } else if (gainN > 0) {
-    abre = toma(s.name+'up', [
-      first+' sigue en '+here+' y el oral subió de '+startN+' a '+closeN+'. La letra no cambió. El número sí.',
-      'Dentro de '+here+', '+first+' ganó '+gainN+(gainN === 1 ? ' punto' : ' puntos')+': de '+startN+' a '+closeN+'.',
-      first+' avanzó '+gainN+(gainN === 1 ? ' punto' : ' puntos')+' sin salir de '+here+'. Eso es dominio de la misma banda.',
-      'El avance de '+first+' cabe en '+here+'. Julio marcó '+startN+' y noviembre marca '+closeN+'.'
-    ]);
-  } else if (gainN < 0) {
-    abre = toma(s.name+'down', [
-      first+' pasó de '+startN+' a '+closeN+' y quedó en '+here+'.',
-      'El oral de '+first+' bajó de '+startN+' a '+closeN+'. Hoy está en '+here+'.',
-      first+' perdió '+(startN - closeN)+(startN - closeN === 1 ? ' punto' : ' puntos')+(from !== here ? ' y pasó de '+from+' a '+here : ' y sigue en '+here)+'.'
-    ]);
-  } else if (closeN >= 25) {
-    abre = toma(s.name+'top', [
-      first+' sostuvo el 25. Esta prueba no mide más arriba, y el nivel de julio sigue en noviembre.',
-      'El 25 de '+first+' se mantuvo de julio a noviembre. Arriba de eso esta prueba no llega.',
-      first+' entró en el tope y ahí sigue. El 25 es el techo de esta medición.'
-    ]);
-  } else if (closeN >= 24) {
-    abre = toma(s.name+'high', [
-      first+' sostuvo el '+closeN+', a un punto del tope. El nivel de julio sigue en noviembre.',
-      'En '+first+' el '+closeN+' no se soltó. Casi no había espacio para subir.',
-      first+' se quedó en '+closeN+', en el tramo alto de '+here+'. Lo que trajo en julio sigue.'
-    ]);
-  } else {
-    abre = toma(s.name+'hold', [
-      quien+' sostuvo el '+closeN+' en '+here+'. El número no subió y el oral no bajó.',
-      'De julio a noviembre '+first+' sigue en '+closeN+', '+here+'. El nivel se sostuvo.',
-      first+' no cambió de número. El '+closeN+' de julio es el '+closeN+' de noviembre.'
-    ]);
-  }
+  const toward = projectOral(Number(s.start), closeN, s);
+  const abre = avancePadre(s).lead;
   const towardBand = destinationBand(closeN, toward);
   if (s.name === 'Alonso Barrantes') {
-    return abre+' Se hace entender y genera ideas. Sabe lo que quiere decir, pero no le salen las palabras. Estructura con mucha dificultad. Si sigue en el programa, puede llegar a '+(bandOfReport(toward) === towardBand ? toward+' de 25, que ya es '+towardBand : towardBand)+'. Es una proyección.';
+    return abre+' Se hace entender y genera ideas. Sabe lo que quiere decir, pero no le salen las palabras. Estructura con mucha dificultad. Ese avance está dentro de su banda. Está saliendo hacia '+towardBand+'.';
   }
   const pack = recordedFives(s);
   const five = pack.startFive;
@@ -2302,18 +2266,7 @@ function analisisDe(s) {
       'Lo más difícil para '+first+' al empezar era '+cuesta+'.'
     ])+(cambio ? ' '+cambio : '');
   }
-  const meta = bandOfReport(toward) === towardBand ? toward+' de 25'+(towardBand !== here ? ', que ya es '+towardBand : '') : towardBand;
-  const espera = here === 'B2'
-    ? toma(s.name+'esp', [
-        'Si sigue en el programa, el siguiente paso es C1. Es una proyección. Lo que le toca trabajar es '+sigue+'.',
-        'Lo que sigue es C1. Es una proyección. Ahora le toca '+sigue+'.',
-        'El siguiente paso es C1. Es una proyección. El trabajo es '+sigue+'.'
-      ])
-    : toma(s.name+'esp', [
-        'Si sigue en el programa, puede llegar a '+meta+'. Es una proyección. Lo que le toca trabajar es '+sigue+'.',
-        'Si continúa, puede llegar a '+meta+'. Es una proyección. Lo que sigue es '+sigue+'.',
-        'Siguiendo por donde va, puede llegar a '+meta+'. Es una proyección. Ahora le toca '+sigue+'.'
-      ]);
+  const espera = 'Hay avance dentro de la banda. Está saliendo hacia '+towardBand+'. Lo que le toca trabajar es '+sigue+'.';
   const nota = fraseNota(s);
   return [abre, limite, nota ? 'Al entrar: '+nota : '', espera].filter(Boolean).join(' ');
 }
@@ -2359,14 +2312,10 @@ function informeView(s) {
   const subida = !kamukReport
     ? (start === close ? 'La evaluación da '+close+' de 25.' : 'De '+start+' pasó a '+close+'.')
     : novGain > 0
-    ? 'Del '+start+' del test de entrada pasó a '+novScore+'. Son '+novGain+' puntos'+(bandOfReport(start)===novBand ? ', dentro del mismo '+novBand : '')+'.'
+    ? 'Del '+start+' pasó a '+novScore+(bandOfReport(start)===novBand ? ', dentro de '+novBand+'. Se movió dentro de la banda. Hay avance. No se estancó.' : '. Salió de '+bandOfReport(start)+' y entró en '+novBand+'. Hay avance. No se estancó.')
     : novGain < 0
-      ? 'Del '+start+' del test de entrada pasó a '+novScore+'.'
-      : (novScore >= 25
-        ? 'Sostuvo el 25 del test de entrada. Esta prueba no mide más arriba.'
-        : novScore >= 24
-          ? 'Sostuvo el '+novScore+' del test de entrada. Estaba en el tope y ahí sigue.'
-          : 'Sostuvo el '+novScore+' del test de entrada. En el 9 de noviembre el oral no bajó.');
+      ? 'Del '+start+' pasó a '+novScore+'.'
+      : 'Sostuvo el '+novScore+' dentro de '+novBand+'. El número se quedó y lo aprendido también. Hay avance. No se estancó.';
   const iniNote = savedText(s.name, 'ini-obs') != null ? savedText(s.name, 'ini-obs') : (kamukReport ? (notaInicio(s) || inicioObs(s)) : (notaInicio(s) || ''));
   const finNote = savedText(s.name, 'media-empresa') != null ? savedText(s.name, 'media-empresa') : (s.gain || '');
   const bandCards = bands.map(row => {
@@ -2414,7 +2363,7 @@ function informeView(s) {
     ? '<h2>'+closeLong(s)+'</h2><p class="who">Evaluación final</p><div class="score"><b>'+finTotal+'</b><span>de 25<br>'+bandOfReport(finTotal)+'</span></div>'+bars(finFive, (n, v) => ahoraSay(n, v))+'<div class="sum">'+finFive.map(x => x[1]).join(' + ')+' = '+finTotal+'</div>'
     : '';
   const novHtml = showNov
-    ? '<h2>9 de noviembre</h2><p class="who">'+nowLong+'</p><div class="score"><b>'+nine+'</b><span>de 25<br>'+(kamukReport ? nineBand : bandNow)+'</span></div><p>'+subida+(nine === 15 && s.name === 'Alonso Barrantes' ? ' Sigue en el último punto de esa banda. Con uno más, 16, empezaría B1.' : '')+'</p>'+(s.name === 'Alonso Barrantes' ? '<p>En ese cierre se hace entender y genera ideas. Sabe lo que quiere decir, pero no le salen las palabras. Estructura con mucha dificultad. No habla en frases largas o continuas. El 3 de estructura del inicio no se lee como que ya organiza: ese 3 es solo secuencia funcional.</p>' : '')+closeBlock+(finNote ? '<div class="note close"><b>Nota de cierre</b>'+esc(finNote)+'</div>' : '')
+    ? '<h2>9 de noviembre</h2><p class="who">'+nowLong+'</p><div class="score"><b>'+nine+'</b><span>de 25<br>'+(kamukReport ? nineBand : bandNow)+'</span></div><p>'+subida+(nine === 15 && s.name === 'Alonso Barrantes' ? ' Está en el borde de su banda. El siguiente tramo es B1. Hay avance. No se estancó.' : '')+'</p>'+(s.name === 'Alonso Barrantes' ? '<p>En ese cierre se hace entender y genera ideas. Sabe lo que quiere decir, pero no le salen las palabras. Estructura con mucha dificultad. No habla en frases largas o continuas. El 3 de estructura del inicio no se lee como que ya organiza: ese 3 es solo secuencia funcional.</p>' : '')+closeBlock+(finNote ? '<div class="note close"><b>Nota de cierre</b>'+esc(finNote)+'</div>' : '')
     : '';
   const timeline = kamukReport
     ? (s.out === '2026-07-20'
@@ -2687,11 +2636,17 @@ function executiveReportView() {
   const entryBars = entryParts ? barSet(entryKeys.map((pair, i) => [pair[0], entryParts[i]])) : '';
   const lead = 'Se hicieron tres pruebas: la inicial, la del 9 de noviembre y la final. En julio el grupo ya podía contar algo completo. Hoy sostiene lo que dice. Lo que sigue es decirlo con soltura y engancharlo con lo que acaba de escuchar. Ese paso es C1.';
   const analisis = 'El cambio no fue hablar más. Fue sostener la idea cuando el turno se pone difícil. En la inicial la frase se cortaba si faltaba una palabra o si había que ordenar dos ideas. El 9 de noviembre ya volvían solos y el hilo no se caía. En la final esa recuperación está. El trabajo de ahora es que el esfuerzo se note menos.';
-  const significa = 'Contar algo seguido, todavía con ayuda en el punto difícil, es el punto de partida. Sostener el detalle sin que haya que rescatar cada frase es donde está el grupo. C1 es el siguiente: fluidez, precisión, y que lo que dicen se enganche con lo que dijo la otra persona.';
+  const prom = groupCourseProm(rows);
+  const significa = 'Contar algo seguido, todavía con ayuda en el punto difícil, es el punto de partida. Sostener el detalle sin que haya que rescatar cada frase es donde está el grupo. La misma letra no quiere decir que se quedaron quietos: se movieron dentro de la escala y están saliendo de '+bandNow+' hacia '+goBand+'. '+goBand+' es el siguiente tramo: fluidez, precisión, y que lo que dicen se enganche con lo que dijo la otra persona. Esa salida todavía no es una nota medida.';
+  const oir = function (titulo, texto) { return '<p><b>'+esc(titulo)+'</b> '+esc(texto)+'</p>'; };
+  const cadaQuien = '<h2>Lo que debe oír cada quien</h2>'+
+    oir('El dueño.', 'El grupo se movió dentro de la escala. Vino de '+bandStart+' y hoy está en '+bandNow+'. Hay avance. No es un grupo estancado. En las finales, nadie bajó. '+goBand+' es el tramo hacia el que salen, y todavía no es un resultado medido. Laboratorio, radio y visitas son para ese siguiente tramo.')+
+    oir('El director comercial.', 'Se puede decir que el oral pasó de '+start100+' a '+close100+' y la banda de '+bandStart+' a '+bandNow+', en cuatro meses. Hay avance dentro de la escala y están saliendo hacia '+goBand+'. '+goBand+' no se dice como una nota ya obtenida. El '+prom+' es el promedio de las materias, no el inglés hablado.')+
+    oir('El director académico.', 'La misma letra no es estancamiento. Una banda es un tramo. Quienes subieron de número se movieron dentro de él. Quienes sostuvieron el número afirmaron lo aprendido, y eso también es avance. Quienes ya están en el tope de esta prueba salen hacia '+goBand+' porque la escala se les acabó. Quienes siguen en A2 o en B1 se movieron dentro de su banda y salen hacia la siguiente. Esta prueba no midió '+goBand+'.')+
+    oir('Los padres.', 'En el informe de su hijo se explica el avance. Si la letra no cambió, el hijo se movió dentro de esa banda o afirmó lo que ya sabía. No se estancó. Está saliendo hacia la banda que sigue.');
   const inicialDice = 'La idea ya estaba. Costaba sostenerla: ordenar la frase, volver cuando faltaba una palabra y no soltar el turno.';
   const medioDice = 'Aquí se vio el cambio. La idea duraba más. Cuando se les iba una palabra, volvían solos y la conversación seguía.';
   const finalDice = 'La base quedó firme. Desarrollan la idea, se recuperan y responden. Lo que todavía crece es la soltura y el cierre de lo que quieren decir.';
-  const prom = groupCourseProm(rows);
   return '<article class="informe lit">'+
     '<div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Informe ejecutivo</span><div class="share"><button type="button" class="edit" id="exec-back">Volver al reporte de grupo</button></div></div>'+
     '<h1>10.º A &amp; B Kamuk</h1>'+
@@ -2700,6 +2655,7 @@ function executiveReportView() {
     '<section class="hero"><div class="hc b1"><span>De dónde viene</span><div class="row"><b>'+start100+'</b><em>'+bandStart+'</em></div><small>20 de julio</small></div><div class="hc b2"><span>Dónde está</span><div class="row"><b>'+close100+'</b><em>'+bandNow+'</em></div><small>'+cierreLabel+'</small></div><div class="hc c1"><span>Dónde van</span><div class="row"><b>'+toward100+'</b><em>'+goBand+'</em></div><small>El siguiente paso</small></div></section>'+
     '<h2>Análisis</h2><p>'+esc(analisis)+'</p>'+
     '<h2>Qué significa</h2><p>'+esc(significa)+'</p>'+
+    cadaQuien+
     '<div class="scale">'+bandCards+'</div>'+
     '<h2>Cuadro de referencia</h2>'+referenceChart('el grupo', bandNow, bandNext, true, bandStart)+
     '<h2>Inicial</h2><p class="who">Lunes 20 de julio de 2026</p><div class="score"><b>'+start100+'</b><span>'+bandStart+'</span></div><p>'+esc(inicialDice)+'</p>'+entryBars+
@@ -3442,23 +3398,19 @@ function whereWillBe(start, now, toward) {
   const here = bandOfReport(now);
   const from = bandOfReport(start);
   const go = destinationBand(now, toward);
-  if (Number(now) >= 25) return 'Sostuvo el 25, el tope de esta prueba. Sigue en '+here+'. El siguiente paso es '+go+'.';
-  if (Number(now) === Number(start)) return 'Sostuvo el '+now+' en '+here+'. El siguiente paso es '+go+'.';
-  if (from !== here) return 'Pasó de '+from+' a '+here+', del '+start+' al '+now+'. El siguiente paso es '+go+'.';
-  return 'Sigue en '+here+' y el oral pasó de '+start+' a '+now+'. El siguiente paso es '+go+'.';
+  if (Number(now) >= 25) return 'Afirmó el 25, el tope de esta prueba. Hay avance. No se estancó. Está saliendo de '+here+' hacia '+go+'.';
+  if (Number(now) === Number(start)) return 'Afirmó el '+now+' dentro de '+here+'. El número se quedó y lo aprendido también. Hay avance. No se estancó. Está saliendo hacia '+go+'.';
+  if (from !== here) return 'Salió de '+from+' y entró en '+here+', del '+start+' al '+now+'. Hay avance. No se estancó. Está saliendo hacia '+go+'.';
+  return 'Se movió dentro de '+here+', de '+start+' a '+now+'. Hay avance. No se estancó. Está saliendo hacia '+go+'.';
 }
-function yearAdvance(start, now) {
-  const fact = now > start
-    ? 'El oral pasó de '+start+' a '+now+'.'
-    : now < start
-      ? 'El oral pasó de '+start+' a '+now+'.'
-      : 'El oral se sostuvo en '+now+'.';
-  const move = now > start
-    ? 'En cuatro meses de piloto el inglés ya subió.'
-    : now < start
-      ? 'En cuatro meses de piloto el inglés sigue.'
-      : 'En cuatro meses de piloto ese nivel sigue.';
-  return fact+' '+move;
+function yearAdvance(start, now, who) {
+  const from = bandOfReport(start);
+  const here = bandOfReport(now);
+  const go = destinationBand(now, projectOral(start, now, who));
+  if (now < start) return 'El oral pasó de '+start+' a '+now+'. Hoy está en '+here+'.';
+  if (now > start && from !== here) return 'El oral se movió dentro de la escala: salió de '+from+' y entró en '+here+'. Hay avance. No se estancó. Está saliendo hacia '+go+'.';
+  if (now > start) return 'El oral se movió dentro de '+here+', de '+start+' a '+now+'. Hay avance. No se estancó. Está saliendo hacia '+go+'.';
+  return 'El oral afirmó el '+now+' dentro de '+here+'. Hay avance. No se estancó. Está saliendo hacia '+go+'.';
 }
 function pasos(s, scores) {
   const low = criteria.filter(c => scores[c.id] != null && scores[c.id] < 4).sort((a, b) => scores[a.id] - scores[b.id]);
@@ -3636,7 +3588,7 @@ function reportView(s, r) {
       : (project === 'kamuk' && avance)
         ? 'Evaluación · ilustra el avance del 9 de noviembre · '+when(r.at)
         : 'Reporte de desempeño'+(r.prueba ? ' · '+r.prueba : '')+' · '+when(r.at);
-  const paceLine = project === 'kamuk' ? yearAdvance(j.start, j.now) : (j.now === j.start ? 'El oral se sostuvo en '+j.now+'.' : 'El oral pasó de '+j.start+' a '+j.now+'.');
+  const paceLine = project === 'kamuk' ? yearAdvance(j.start, j.now, s) : (j.now === j.start ? 'El oral se sostuvo en '+j.now+'.' : 'El oral pasó de '+j.start+' a '+j.now+'.');
   const aheadLine = project === 'kamuk' ? whereWillBe(j.start, j.now, j.toward) : (Number(j.now) >= 24 ? 'Sostuvo el '+j.now+' sobre 25.' : 'El siguiente queda en '+j.toward+' sobre 25.');
   return '<div class="rep"><div class="who"><div><h1>'+esc(s.name)+'</h1><p>'+esc(head)+'</p></div><div class="tools">'+(canEdit?'<button type="button" class="edit" id="edit">Editar</button>':'')+'<button type="button" class="edit" id="back">Volver a la evaluación</button></div></div>'+
     '<p>'+esc(paceLine)+'</p>'+
