@@ -2182,7 +2182,7 @@ const LE_CUESTA = {
   'Resolución': 'explicar por qué propone algo',
   Respuesta: 'contestar rápido cuando le preguntan'
 };
-function queSignifica(s) {
+function bandaSignifica(s) {
   const here = bandOfReport(Number(s.close));
   const means = {
     A1: 'En esa banda la frase todavía es corta y necesita tiempo.',
@@ -2190,7 +2190,10 @@ function queSignifica(s) {
     B1: 'En esa banda cuenta algo completo, seguido, sin ayuda en cada frase.',
     B2: 'En esa banda sostiene el detalle de lo que dice.'
   };
-  return avancePadre(s).full+' '+(means[here] || '');
+  return means[here] || '';
+}
+function queSignifica(s) {
+  return avancePadre(s).full+' '+bandaSignifica(s);
 }
 function giroDe(name, n) {
   const text = String(name || '');
@@ -2383,7 +2386,7 @@ function informeView(s) {
     '<p class="lead">'+esc(lead)+'</p>'+
     '<section class="hero"><div class="hc"><span>De dónde viene</span><b>'+bandOfReport(start)+'</b><small>'+start+' de 25 · '+fromWhen+'</small></div><div class="hc"><span>Dónde está</span><b>'+bandNow+'</b><small>'+close+' de 25 · '+nowWhen+'</small></div><div class="hc next"><span>Para dónde va</span><b>'+goBand+'</b><small>'+((goBand === 'C1' || bandOfReport(toward) !== goBand) ? 'El siguiente paso' : (atTop ? close : toward)+' de 25 · proyección')+'</small></div></section>'+
     '<h2>Análisis</h2><p>'+esc(kamukReport ? analisisDe(shown) : primerNombre(s.name)+' queda en '+close+' de 25, '+bandOfReport(close)+', con la evaluación del '+(lastEv ? when(lastEv.at, true) : '—')+'.')+'</p>'+
-    '<h2>Qué significa</h2><p>'+esc(queSignifica(shown))+'</p>'+
+    '<h2>Qué significa</h2><p>'+esc(bandaSignifica(shown))+'</p>'+
     '<div class="scale">'+bandCards+'</div>'+
     '<h2>Cuadro de referencia</h2>'+referenceChart(first, bandNow, goBand, true, bandOfReport(start))+
     (kamukReport ? '<h2>De dónde viene</h2><p class="who">'+fromLong+'</p><div class="score"><b>'+start+'</b><span>de 25<br>'+bandOfReport(start)+'</span></div>'+(iniNote ? '<p>Entró con '+start+' de 25. '+esc(iniNote)+'</p>' : '<p>Entró con '+start+' de 25.</p>')+startBlock+(iniNote ? '<div class="note"><b>Nota de inicio</b>'+esc(iniNote)+'</div>' : '') : '')+
@@ -2394,6 +2397,7 @@ function informeView(s) {
     timeline+
     '<h2>Otra nota, otra escala</h2><div class="other">El promedio de sus materias en el curso es <b>'+(s.prom || '—')+'</b>. Esa cifra no es el '+close+'. El '+close+' de 25 es solo el inglés hablado de esta prueba.</div>'+
     vidHtml+
+    '<p>'+esc(queSignifica(shown))+'</p>'+
     '</article>';
 }
 function groupCohortRows() {
@@ -2638,12 +2642,7 @@ function executiveReportView() {
   const analisis = 'El cambio no fue hablar más. Fue sostener la idea cuando el turno se pone difícil. En la inicial la frase se cortaba si faltaba una palabra o si había que ordenar dos ideas. El 9 de noviembre ya volvían solos y el hilo no se caía. En la final esa recuperación está. El trabajo de ahora es que el esfuerzo se note menos.';
   const prom = groupCourseProm(rows);
   const significa = 'Contar algo seguido, todavía con ayuda en el punto difícil, es el punto de partida. Sostener el detalle sin que haya que rescatar cada frase es donde está el grupo. La misma letra no quiere decir que se quedaron quietos: se movieron dentro de la escala y están saliendo de '+bandNow+' hacia '+goBand+'. '+goBand+' es el siguiente tramo: fluidez, precisión, y que lo que dicen se enganche con lo que dijo la otra persona. Esa salida todavía no es una nota medida.';
-  const oir = function (titulo, texto) { return '<p><b>'+esc(titulo)+'</b> '+esc(texto)+'</p>'; };
-  const cadaQuien = '<h2>Lo que debe oír cada quien</h2>'+
-    oir('El dueño.', 'El grupo se movió dentro de la escala. Vino de '+bandStart+' y hoy está en '+bandNow+'. Hay avance. No es un grupo estancado. En las finales, nadie bajó. '+goBand+' es el tramo hacia el que salen, y todavía no es un resultado medido. Laboratorio, radio y visitas son para ese siguiente tramo.')+
-    oir('El director comercial.', 'Se puede decir que el oral pasó de '+start100+' a '+close100+' y la banda de '+bandStart+' a '+bandNow+', en cuatro meses. Hay avance dentro de la escala y están saliendo hacia '+goBand+'. '+goBand+' no se dice como una nota ya obtenida. El '+prom+' es el promedio de las materias, no el inglés hablado.')+
-    oir('El director académico.', 'La misma letra no es estancamiento. Una banda es un tramo. Quienes subieron de número se movieron dentro de él. Quienes sostuvieron el número afirmaron lo aprendido, y eso también es avance. Quienes ya están en el tope de esta prueba salen hacia '+goBand+' porque la escala se les acabó. Quienes siguen en A2 o en B1 se movieron dentro de su banda y salen hacia la siguiente. Esta prueba no midió '+goBand+'.')+
-    oir('Los padres.', 'En el informe de su hijo se explica el avance. Si la letra no cambió, el hijo se movió dentro de esa banda o afirmó lo que ya sabía. No se estancó. Está saliendo hacia la banda que sigue.');
+  const resumen = 'En cuatro meses el oral pasó de '+start100+' a '+close100+' y la banda de '+bandStart+' a '+bandNow+'. Hay avance dentro de la escala. No es un grupo estancado. En las finales, nadie bajó. Una banda es un tramo. Quienes subieron de número se movieron dentro de él. Quienes sostuvieron el número afirmaron lo aprendido, y eso también es avance. Quienes ya están en el tope de esta prueba salen hacia '+goBand+' porque la escala se les acabó. Quienes siguen en A2 o en B1 se movieron dentro de su banda y salen hacia la siguiente. '+goBand+' es el tramo que sigue, y esta prueba no lo midió. El '+prom+' es el promedio de las materias, no el inglés hablado. Laboratorio, radio y visitas son para ese siguiente tramo.';
   const inicialDice = 'La idea ya estaba. Costaba sostenerla: ordenar la frase, volver cuando faltaba una palabra y no soltar el turno.';
   const medioDice = 'Aquí se vio el cambio. La idea duraba más. Cuando se les iba una palabra, volvían solos y la conversación seguía.';
   const finalDice = 'La base quedó firme. Desarrollan la idea, se recuperan y responden. Lo que todavía crece es la soltura y el cierre de lo que quieren decir.';
@@ -2655,7 +2654,6 @@ function executiveReportView() {
     '<section class="hero"><div class="hc b1"><span>De dónde viene</span><div class="row"><b>'+start100+'</b><em>'+bandStart+'</em></div><small>20 de julio</small></div><div class="hc b2"><span>Dónde está</span><div class="row"><b>'+close100+'</b><em>'+bandNow+'</em></div><small>'+cierreLabel+'</small></div><div class="hc c1"><span>Dónde van</span><div class="row"><b>'+toward100+'</b><em>'+goBand+'</em></div><small>El siguiente paso</small></div></section>'+
     '<h2>Análisis</h2><p>'+esc(analisis)+'</p>'+
     '<h2>Qué significa</h2><p>'+esc(significa)+'</p>'+
-    cadaQuien+
     '<div class="scale">'+bandCards+'</div>'+
     '<h2>Cuadro de referencia</h2>'+referenceChart('el grupo', bandNow, bandNext, true, bandStart)+
     '<h2>Inicial</h2><p class="who">Lunes 20 de julio de 2026</p><div class="score"><b>'+start100+'</b><span>'+bandStart+'</span></div><p>'+esc(inicialDice)+'</p>'+entryBars+
@@ -2664,6 +2662,7 @@ function executiveReportView() {
     '<h2>Los cuatro meses</h2>'+
     '<ul class="tl"><li class="key"><span class="dot"></span><b>20 jul</b><div>Inicial<em>'+bandStart+'</em></div></li><li><span class="dot"></span><b>25 ago</b><div>Conversación libre<em>1:40 pm</em></div></li><li><span class="dot"></span><b>26 oct</b><div>Conversación libre<em>10:20 am</em></div></li><li class="key"><span class="dot"></span><b>9 nov</b><div>Medición<em>'+novBand+'</em></div></li><li class="key"><span class="dot"></span><b>Cierre</b><div>'+cierreLabel+'<em>'+bandNow+'</em></div></li></ul>'+
     '<h2>Otra nota, otra escala</h2><div class="other">El promedio de las materias del grupo es <b>'+prom+'</b>. Esa cifra es el curso. El oral es otra cosa: es cómo hablan cuando tienen que sostener una idea.</div>'+
+    '<h2>En resumen</h2><p>'+esc(resumen)+'</p>'+
     '</article>';
 }
 function groupBandBlocks(rows, anyFinal) {
