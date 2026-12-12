@@ -2658,49 +2658,43 @@ function executiveReportView() {
     const here = row[0] === bandNow;
     return '<div class="band g-'+row[0].toLowerCase()+(here ? ' here' : '')+'"><em>'+row[1]+'</em><h3>'+row[0]+'</h3><p>'+esc(here ? picture : row[2])+'</p>'+(here ? '<span class="tagq">Aquí está el grupo</span>' : '')+'</div>';
   }).join('');
-  const barSet = (parts, say) => parts.map(p => {
-    const sayN = Math.max(1, Math.min(5, Math.floor(Number(p[1]) + 1e-9)));
-    return '<div class="kp"><div class="kn">'+p[0]+'</div><div class="kb"><i style="width:'+(Number(p[1]) / 5 * 100)+'%"></i></div><div class="kv">'+showScore(p[1])+'<small>/5</small></div><div class="kt">'+esc(say(p[0], sayN))+'</div></div>';
-  }).join('')+'<div class="sum">'+parts.map(x => showScore(x[1])).join(' + ')+' = '+showScore(parts.reduce((a, x) => a + Number(x[1]), 0))+'</div>';
+  const pieza = {
+    Ideas: 'La idea sale y alcanza a desarrollarse.',
+    Estructura: 'Una parte se une con la siguiente.',
+    'Recuperación': 'Cuando falta la palabra, vuelve solo.',
+    'Resolución': 'Ofrece una salida y la sostiene.',
+    Respuesta: 'La frase sale y el turno sigue.'
+  };
+  const barSet = parts => parts.map(p => '<div class="kp"><div class="kn">'+p[0]+'</div><div class="kb"><i style="width:'+(Number(p[1]) / 5 * 100)+'%"></i></div><div class="kv"></div><div class="kt">'+esc(pieza[p[0]] || '')+'</div></div>').join('');
   const five = keys.map((pair, i) => [pair[0], shownParts[i]]);
-  const bars = barSet(five, ahoraSay);
-  const entryBars = entryParts ? barSet(entryKeys.map((pair, i) => [pair[0], entryParts[i]]), inicioSay) : '';
-  const lead = bandStart !== bandNow
-    ? 'El grupo salió de '+bandStart+' y entró en '+bandNow+'. El oral pasó de '+start100+' a '+close100+' sobre 100.'
-    : gainN > 0
-      ? 'El grupo sigue en '+bandNow+' y el oral subió de '+start100+' a '+close100+' sobre 100.'
-      : gainN < 0
-        ? 'El grupo pasó de '+start100+' a '+close100+' sobre 100. Sigue en '+bandNow+'.'
-        : 'El grupo sostuvo el '+close100+' sobre 100, '+bandNow+'.';
-  const analisis = bandStart !== bandNow
-    ? 'En estos cuatro meses el grupo cruzó de '+bandStart+' a '+bandNow+', del '+start100+' al '+close100+' sobre 100.'
-    : 'El avance del grupo cabe en '+bandNow+'. Julio marcó '+start100+' y el cierre marca '+close100+', sobre 100.';
-  const span = { A1: 'hasta 10', A2: 'de 11 a 15', B1: 'de 16 a 20', B2: 'de 21 a 25' };
-  const significa = (bandStart !== bandNow
-    ? 'Pasó de '+bandStart+' a '+bandNow+'. '+picture+' '+bandNow+' va '+span[bandNow]+'. '+bandStart+' ya quedó atrás.'
-    : 'Sigue en '+bandNow+', '+span[bandNow]+'. '+picture+' El número pasó de '+start100+' a '+close100+' dentro de esa banda.')+(goBand === 'C1' ? ' El siguiente, en esta prueba, se lee como C1.' : '');
-  const pasos100 = close100 - start100;
-  const subida = pasos100 > 0
-    ? 'Del '+start100+' pasó a '+close100+' sobre 100. Son '+pasos100+' puntos. El '+start100+' sale de '+start+' de 25 y el '+close100+' sale de '+close+' de 25.'
-    : pasos100 < 0
-      ? 'Del '+start100+' pasó a '+close100+' sobre 100. El '+start100+' sale de '+start+' de 25 y el '+close100+' sale de '+close+' de 25.'
-      : 'Sostuvo el '+close100+' sobre 100, que sale de '+close+' de 25.';
+  const bars = barSet(five);
+  const entryBars = entryParts ? barSet(entryKeys.map((pair, i) => [pair[0], entryParts[i]])) : '';
+  const lead = 'Se hicieron tres pruebas: la inicial, la del 9 de noviembre y la final. En julio el grupo ya podía contar algo completo. Hoy sostiene lo que dice. Lo que sigue es decirlo con soltura y engancharlo con lo que acaba de escuchar. Ese paso es C1.';
+  const analisis = 'El cambio no fue hablar más. Fue sostener la idea cuando el turno se pone difícil. En la inicial la frase se cortaba si faltaba una palabra o si había que ordenar dos ideas. El 9 de noviembre ya volvían solos y el hilo no se caía. En la final esa recuperación está. El trabajo de ahora es que el esfuerzo se note menos.';
+  const significa = 'Contar algo seguido, todavía con ayuda en el punto difícil, es el punto de partida. Sostener el detalle sin que haya que rescatar cada frase es donde está el grupo. C1 es el siguiente: fluidez, precisión, y que lo que dicen se enganche con lo que dijo la otra persona.';
+  const inicialDice = 'La idea ya estaba. Costaba sostenerla: ordenar la frase, volver cuando faltaba una palabra y no soltar el turno.';
+  const medioDice = 'Aquí se vio el cambio. La idea duraba más. Cuando se les iba una palabra, volvían solos y la conversación seguía.';
+  const finalDice = 'La base quedó firme. Desarrollan la idea, se recuperan y responden. Lo que todavía crece es la soltura y el cierre de lo que quieren decir.';
+  const sinCierre = pendingRows.length
+    ? ' '+pendingRows.map(r => r.name).join(' y ')+(pendingRows.length > 1 ? ' no tienen la final. Su última prueba es la del 9 de noviembre.' : ' no tiene la final. Su última prueba es la del 9 de noviembre.')
+    : '';
   const prom = groupCourseProm(rows);
   return '<article class="informe lit">'+
     '<div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Informe ejecutivo</span><div class="share"><button type="button" class="edit" id="exec-back">Volver al reporte de grupo</button></div></div>'+
     '<h1>10.º A &amp; B Kamuk</h1>'+
     '<p class="who">10.º A &amp; B · Cuatro meses, del 20 de julio al '+hasta+' de 2026</p>'+
     '<p class="lead">'+esc(lead)+'</p>'+
-    '<section class="hero"><div class="hc"><span>De dónde viene</span><b>'+start100+'</b><small>'+bandStart+' · '+start+' de 25 · 20 de julio</small></div><div class="hc"><span>Dónde está</span><b>'+close100+'</b><small>'+bandNow+' · '+close+' de 25 · '+cierreLabel+'</small></div><div class="hc next"><span>Para dónde va</span><b>'+goBand+'</b><small>'+toward100+' sobre 100 · '+toward+' de 25</small></div></section>'+
+    '<section class="hero"><div class="hc"><span>Inicial</span><b>'+start100+'</b><small>20 de julio · '+bandStart+'</small></div><div class="hc"><span>9 de noviembre</span><b>'+nov100+'</b><small>Medición · '+novBand+'</small></div><div class="hc"><span>Final</span><b>'+close100+'</b><small>'+cierreLabel+' · '+bandNow+'</small></div></section>'+
     '<h2>Análisis</h2><p>'+esc(analisis)+'</p>'+
     '<h2>Qué significa</h2><p>'+esc(significa)+'</p>'+
     '<div class="scale">'+bandCards+'</div>'+
     '<h2>Cuadro de referencia</h2>'+referenceChart('el grupo', bandNow, bandNext, true)+
-    '<h2>De dónde viene</h2><p class="who">Lunes 20 de julio de 2026 · test de entrada</p><div class="score"><b>'+start100+'</b><span>sobre 100<br>'+start+' de 25 · '+bandStart+'</span></div><p>Entró con '+start100+' sobre 100. Las cinco partes suman '+start+' de 25.</p>'+entryBars+
-    '<h2>Dónde está</h2><p class="who">Cierre · '+cierreLabel+' de 2026</p><div class="score"><b>'+close100+'</b><span>sobre 100<br>'+close+' de 25 · '+bandNow+'</span></div><p>'+esc(subida+cuenta)+'</p>'+bars+
+    '<h2>Inicial</h2><p class="who">Lunes 20 de julio de 2026</p><div class="score"><b>'+start100+'</b><span>'+bandStart+'</span></div><p>'+esc(inicialDice)+'</p>'+entryBars+
+    '<h2>9 de noviembre</h2><p class="who">Lunes 9 de noviembre de 2026</p><div class="score"><b>'+nov100+'</b><span>'+novBand+'</span></div><p>'+esc(medioDice)+'</p>'+
+    '<h2>Final</h2><p class="who">'+cierreLabel+' de 2026</p><div class="score"><b>'+close100+'</b><span>'+bandNow+'</span></div><p>'+esc(finalDice+sinCierre)+'</p>'+bars+
     '<h2>Los cuatro meses</h2>'+
-    '<ul class="tl"><li class="key"><span class="dot"></span><b>20 jul</b><div>Test de entrada<em>'+start100+' sobre 100 · '+bandStart+'</em></div></li><li><span class="dot"></span><b>25 ago</b><div>Conversación libre<em>1:40 pm</em></div></li><li><span class="dot"></span><b>26 oct</b><div>Conversación libre<em>10:20 am</em></div></li><li><span class="dot"></span><b>9 nov</b><div>Medición<em>'+nov100+' sobre 100 · '+novBand+'</em></div></li><li class="key"><span class="dot"></span><b>Cierre</b><div>'+cierreLabel+'<em>'+close100+' sobre 100 · '+bandNow+'</em></div></li></ul>'+
-    '<h2>Otra nota, otra escala</h2><div class="other">El promedio de las materias del grupo es <b>'+prom+'</b>. Esa cifra no es el '+close100+'. El '+close100+' es el '+close+' de 25, solo el inglés hablado de esta prueba.</div>'+
+    '<ul class="tl"><li class="key"><span class="dot"></span><b>20 jul</b><div>Inicial<em>'+bandStart+'</em></div></li><li><span class="dot"></span><b>25 ago</b><div>Conversación libre<em>1:40 pm</em></div></li><li><span class="dot"></span><b>26 oct</b><div>Conversación libre<em>10:20 am</em></div></li><li class="key"><span class="dot"></span><b>9 nov</b><div>Medición<em>'+novBand+'</em></div></li><li class="key"><span class="dot"></span><b>Cierre</b><div>'+cierreLabel+'<em>'+bandNow+'</em></div></li></ul>'+
+    '<h2>Otra nota, otra escala</h2><div class="other">El promedio de las materias del grupo es <b>'+prom+'</b>. Esa cifra es el curso. El oral es otra cosa: es cómo hablan cuando tienen que sostener una idea.</div>'+
     '</article>';
 }
 function groupBandBlocks(rows, anyFinal) {
