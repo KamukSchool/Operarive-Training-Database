@@ -2413,27 +2413,39 @@ function groupCohortRows() {
   return students.filter(s => s.home !== 'privado').map(s => {
     const close = Number(s.close);
     const start = Number(s.start);
-    const toward = projectOral(start, close, s);
-    const band = bandOfReport(close);
-    const next = close === 10 ? 'A2' : close === 15 ? 'B1' : close === 20 ? 'B2' : '';
-    const five = fiveForMedia(s);
+    const media = fiveForMedia(s);
+    const mediaOk = media && media.length === 5 && media.every(x => Number(x[1]) >= 1 && Number(x[1]) <= 5);
+    const pick = (name, key) => {
+      if (!mediaOk) return Number(s[key]);
+      const hit = media.find(x => x[0] === name);
+      return hit ? Number(hit[1]) : Number(s[key]);
+    };
+    const ideas = pick('Ideas', 'ideas');
+    const estructura = pick('Estructura', 'estructura');
+    const recuperacion = pick('Recuperación', 'recuperacion');
+    const resolucion = pick('Resolución', 'resolucion');
+    const respuesta = pick('Respuesta', 'respuesta');
+    const oral = mediaOk ? ideas + estructura + recuperacion + resolucion + respuesta : close;
+    const next = oral === 10 ? 'A2' : oral === 15 ? 'B1' : oral === 20 ? 'B2' : '';
+    const nov = Number(s.novClose != null ? s.novClose : (s._base && s._base.close != null ? s._base.close : oral));
     return {
       name: s.name,
       start: start,
-      close: close,
-      toward: toward,
-      band: band,
+      close: oral,
+      nov: nov,
+      toward: projectOral(start, oral, s),
+      band: bandOfReport(oral),
       startBand: bandOfReport(start),
-      towardBand: bandOfReport(toward),
-      marks: five ? five.map(x => x[1]).join(' · ') : '',
+      towardBand: bandOfReport(projectOral(start, oral, s)),
+      marks: media ? media.map(x => x[1]).join(' · ') : '',
       next: next,
-      gain: close - start,
-      alto: start >= 24 && close >= 24,
-      ideas: Number(s.ideas),
-      estructura: Number(s.estructura),
-      recuperacion: Number(s.recuperacion),
-      resolucion: Number(s.resolucion),
-      respuesta: Number(s.respuesta)
+      gain: oral - start,
+      alto: start >= 24 && oral >= 24,
+      ideas: ideas,
+      estructura: estructura,
+      recuperacion: recuperacion,
+      resolucion: resolucion,
+      respuesta: respuesta
     };
   });
 }
@@ -2545,16 +2557,61 @@ function groupBandDistributionChart(rows) {
 }
 function executiveReportView() {
   const rows = groupCohortRows().filter(r => !isNaN(r.start) && !isNaN(r.close));
-  const n = rows.length || 1;
-  const round = list => Math.round(list.reduce((a, x) => a + x, 0) / (list.length || 1));
-  const start = round(rows.map(r => r.start));
-  const close = round(rows.map(r => r.close));
-  const toward = round(rows.map(r => r.toward));
-  const bandStart = bandOfReport(start);
-  const bandNow = bandOfReport(close);
-  const goBand = close >= 24 ? 'C1' : bandOfReport(toward);
-  const bandNext = bandAhead(close, toward);
-  const gain = close - start;
+  const keys = [['Ideas', 'ideas'], ['Estructura', 'estructura'], ['Recuperación', 'recuperacion'], ['Resolución', 'resolucion'], ['Respuesta', 'respuesta']];
+  const scored = rows.filter(r => keys.every(pair => { const v = Number(r[pair[1]]); return v >= 1 && v <= 5; }));
+  const base = scored.length ? scored : rows;
+  const mean = list => list.reduce((a, x) => a + Number(x), 0) / (list.length || 1);
+  const showScore = v => {
+    const t = Math.round(Number(v) * 10) / 10;
+    if (isNaN(t)) return '—';
+    return Math.abs(t - Math.round(t)) < 1e-9 ? String(Math.round(t)) : t.toFixed(1);
+  };
+  const tenthsThatSum = parts => {
+    const factor = 10;
+    const target = Math.round(parts.reduce((a, b) => a + b, 0) * factor);
+    const floors = parts.map(v => Math.floor(v * factor + 1e-9));
+    let left = target - floors.reduce((a, b) => a + b, 0);
+    const order = parts.map((v, i) => ({ i: i, frac: v * factor - Math.floor(v * factor + 1e-9) })).sort((a, b) => b.frac - a.frac || a.i - b.i);
+    const out = floors.slice();
+    for (let k = 0; left > 0 && order.length; k++, left--) out[order[k % order.length].i] += 1;
+    return out.map(v => v / factor);
+  };
+  const shownParts = tenthsThatSum(keys.map(pair => mean(base.map(r => Number(r[pair[1]])))));
+  const startMean = mean(base.map(r => r.start));
+  const closeMean = shownParts.reduce((a, v) => a + v, 0);
+  const towardMean = mean(base.map(r => r.toward));
+  const novMean = mean(base.map(r => r.nov));
+  const start = showScore(startMean);
+  const close = showScore(closeMean);
+  const toward = showScore(towardMean);
+  const nov = showScore(novMean);
+  const bandAt = v => bandOfReport(Math.floor(Number(v) + 1e-9));
+  const bandStart = bandAt(start);
+  const bandNow = bandAt(close);
+  const novBand = bandAt(nov);
+  const goBand = closeMean >= 24 ? 'C1' : bandAt(toward);
+  const bandNext = bandAhead(closeMean, towardMean);
+  const gainN = Math.round((Number(close) - Number(start)) * 10) / 10;
+  const gain = showScore(gainN);
+  const puntos = (gain === '1' || gain === '-1') ? 'punto' : 'puntos';
+  const days = [];
+  let cierreMonth = null;
+  const pending = [];
+  students.filter(s => s.home !== 'privado').forEach(s => {
+    const fin = finalRecord(s);
+    if (!fin) { pending.push(s.name); return; }
+    const d = closeDate(s);
+    if (cierreMonth == null) cierreMonth = d.month;
+    if (days.indexOf(d.day) < 0) days.push(d.day);
+  });
+  days.sort((a, b) => a - b);
+  const mes = cierreMonth == null ? 'noviembre' : MESES[cierreMonth];
+  const cierreLabel = !days.length ? '9 de noviembre' : days.length === 1 ? days[0]+' de '+mes : days.slice(0, -1).join(', ')+' y '+days[days.length - 1]+' de '+mes;
+  const hasta = days.length ? days[days.length - 1]+' de '+mes : '24 de noviembre';
+  const pendingRows = base.filter(r => pending.indexOf(r.name) >= 0);
+  const cuenta = pendingRows.length
+    ? ' El '+close+' promedia el último oral de los '+base.length+': '+(base.length - pendingRows.length)+' con el cierre del '+cierreLabel+', y '+pendingRows.map(r => r.name+' con '+showScore(r.nov)).join(' y ')+', que no tienen cierre.'
+    : '';
   const picture = { A1: 'Dice palabras y frases muy cortas si le dan tiempo.', A2: 'Dice frases cortas y se le entiende.', B1: 'Cuenta algo completo, seguido, sin que haya que ayudarle en cada frase.', B2: 'Sostiene el detalle de lo que dice.' }[bandNow];
   const bands = [
     ['A1', 'Hasta 10', 'Dice palabras y frases muy cortas si le dan tiempo.'],
@@ -2566,43 +2623,45 @@ function executiveReportView() {
     const here = row[0] === bandNow;
     return '<div class="band g-'+row[0].toLowerCase()+(here ? ' here' : '')+'"><em>'+row[1]+'</em><h3>'+row[0]+'</h3><p>'+esc(here ? picture : row[2])+'</p>'+(here ? '<span class="tagq">Aquí está el grupo</span>' : '')+'</div>';
   }).join('');
-  const keys = [['Ideas', 'ideas'], ['Estructura', 'estructura'], ['Recuperación', 'recuperacion'], ['Resolución', 'resolucion'], ['Respuesta', 'respuesta']];
-  const five = keys.map(pair => {
-    const vals = rows.map(r => Number(r[pair[1]])).filter(v => v >= 1 && v <= 5);
-    return [pair[0], Math.max(1, Math.min(5, Math.round(vals.reduce((a, v) => a + v, 0) / (vals.length || 1))))];
-  });
-  const bars = five.map(p => '<div class="kp"><div class="kn">'+p[0]+'</div><div class="kb"><i style="width:'+(p[1] * 20)+'%"></i></div><div class="kv">'+p[1]+'<small>/5</small></div><div class="kt">'+esc(ahoraSay(p[0], p[1]))+'</div></div>').join('')+'<div class="sum">'+five.map(x => x[1]).join(' + ')+' = '+five.reduce((a, x) => a + x[1], 0)+'</div>';
+  const five = keys.map((pair, i) => [pair[0], shownParts[i]]);
+  const bars = five.map(p => {
+    const sayN = Math.max(1, Math.min(5, Math.floor(Number(p[1]) + 1e-9)));
+    return '<div class="kp"><div class="kn">'+p[0]+'</div><div class="kb"><i style="width:'+(Number(p[1]) / 5 * 100)+'%"></i></div><div class="kv">'+showScore(p[1])+'<small>/5</small></div><div class="kt">'+esc(ahoraSay(p[0], sayN))+'</div></div>';
+  }).join('')+'<div class="sum">'+five.map(x => showScore(x[1])).join(' + ')+' = '+close+'</div>';
   const lead = bandStart !== bandNow
     ? 'El grupo salió de '+bandStart+' y entró en '+bandNow+'. El oral pasó de '+start+' a '+close+'.'
-    : gain > 0
+    : gainN > 0
       ? 'El grupo sigue en '+bandNow+' y el oral subió de '+start+' a '+close+'.'
-      : gain < 0
+      : gainN < 0
         ? 'El grupo pasó de '+start+' a '+close+'. Sigue en '+bandNow+'.'
         : 'El grupo sostuvo el '+close+', '+bandNow+'.';
   const analisis = bandStart !== bandNow
     ? 'En estos cuatro meses el grupo cruzó de '+bandStart+' a '+bandNow+', del '+start+' al '+close+'.'
-    : 'El avance del grupo cabe en '+bandNow+'. Julio marcó '+start+' y noviembre marca '+close+'.';
-  const significa = queSignifica({ start: start, close: close, name: 'Grupo' });
-  const subida = gain > 0
-    ? 'Del '+start+' del test de entrada pasó a '+close+'. Son '+gain+' puntos'+(bandStart === bandNow ? ', dentro del mismo '+bandNow : '')+'.'
-    : gain < 0
+    : 'El avance del grupo cabe en '+bandNow+'. Julio marcó '+start+' y el cierre marca '+close+'.';
+  const span = { A1: 'hasta 10', A2: 'de 11 a 15', B1: 'de 16 a 20', B2: 'de 21 a 25' };
+  const significa = bandStart !== bandNow
+    ? 'Pasó de '+bandStart+' a '+bandNow+'. '+picture+' '+bandNow+' va '+span[bandNow]+'. '+bandStart+' ya quedó atrás.'
+    : 'Sigue en '+bandNow+', '+span[bandNow]+'. '+picture+' El número pasó de '+start+' a '+close+' dentro de esa banda.';
+  const subida = gainN > 0
+    ? 'Del '+start+' del test de entrada pasó a '+close+'. Son '+gain+' '+puntos+(bandStart === bandNow ? ', dentro del mismo '+bandNow : '')+'.'
+    : gainN < 0
       ? 'Del '+start+' del test de entrada pasó a '+close+'.'
       : 'Sostuvo el '+close+' del test de entrada.';
   const prom = groupCourseProm(rows);
   return '<article class="informe lit">'+
     '<div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Informe ejecutivo</span><div class="share"><button type="button" class="edit" id="exec-back">Volver al reporte de grupo</button></div></div>'+
     '<h1>10.º A &amp; B Kamuk</h1>'+
-    '<p class="who">10.º A &amp; B · Cuatro meses, del 20 de julio al 24 de noviembre de 2026</p>'+
+    '<p class="who">10.º A &amp; B · Cuatro meses, del 20 de julio al '+hasta+' de 2026</p>'+
     '<p class="lead">'+esc(lead)+'</p>'+
-    '<section class="hero"><div class="hc"><span>De dónde viene</span><b>'+bandStart+'</b><small>'+start+' de 25 · 20 de julio</small></div><div class="hc"><span>Dónde está</span><b>'+bandNow+'</b><small>'+close+' de 25 · 9 de noviembre</small></div><div class="hc next"><span>Para dónde va</span><b>'+goBand+'</b><small>'+(close >= 25 ? close : toward)+' de 25 · proyección</small></div></section>'+
+    '<section class="hero"><div class="hc"><span>De dónde viene</span><b>'+bandStart+'</b><small>'+start+' de 25 · 20 de julio</small></div><div class="hc"><span>Dónde está</span><b>'+bandNow+'</b><small>'+close+' de 25 · '+cierreLabel+'</small></div><div class="hc next"><span>Para dónde va</span><b>'+goBand+'</b><small>'+(closeMean >= 25 ? close : toward)+' de 25 · proyección</small></div></section>'+
     '<h2>Análisis</h2><p>'+esc(analisis)+'</p>'+
     '<h2>Qué significa</h2><p>'+esc(significa)+'</p>'+
     '<div class="scale">'+bandCards+'</div>'+
     '<h2>Cuadro de referencia</h2>'+referenceChart('el grupo', bandNow, bandNext, true)+
     '<h2>De dónde viene</h2><p class="who">Lunes 20 de julio de 2026 · test de entrada</p><div class="score"><b>'+start+'</b><span>de 25<br>'+bandStart+'</span></div><p>Entró con '+start+' de 25.</p>'+
-    '<h2>Dónde está</h2><p class="who">Lunes 9 de noviembre de 2026</p><div class="score"><b>'+close+'</b><span>de 25<br>'+bandNow+' · 9 de noviembre</span></div><p>'+esc(subida)+'</p>'+bars+
+    '<h2>Dónde está</h2><p class="who">Cierre · '+cierreLabel+' de 2026</p><div class="score"><b>'+close+'</b><span>de 25<br>'+bandNow+' · '+cierreLabel+'</span></div><p>'+esc(subida+cuenta)+'</p>'+bars+
     '<h2>Los cuatro meses</h2>'+
-    '<ul class="tl"><li class="key"><span class="dot"></span><b>20 jul</b><div>Test de entrada<em>'+start+' de 25 · '+bandStart+'</em></div></li><li><span class="dot"></span><b>25 ago</b><div>Conversación libre<em>1:40 pm</em></div></li><li><span class="dot"></span><b>26 oct</b><div>Conversación libre<em>10:20 am</em></div></li><li class="key"><span class="dot"></span><b>9 nov</b><div>Medición<em>'+close+' de 25 · '+bandNow+'</em></div></li></ul>'+
+    '<ul class="tl"><li class="key"><span class="dot"></span><b>20 jul</b><div>Test de entrada<em>'+start+' de 25 · '+bandStart+'</em></div></li><li><span class="dot"></span><b>25 ago</b><div>Conversación libre<em>1:40 pm</em></div></li><li><span class="dot"></span><b>26 oct</b><div>Conversación libre<em>10:20 am</em></div></li><li><span class="dot"></span><b>9 nov</b><div>Medición<em>'+nov+' de 25 · '+novBand+'</em></div></li><li class="key"><span class="dot"></span><b>Cierre</b><div>'+cierreLabel+'<em>'+close+' de 25 · '+bandNow+'</em></div></li></ul>'+
     '<h2>Otra nota, otra escala</h2><div class="other">El promedio de las materias del grupo es <b>'+prom+'</b>. Esa cifra no es el '+close+'. El '+close+' de 25 es solo el inglés hablado de esta prueba.</div>'+
     '</article>';
 }
