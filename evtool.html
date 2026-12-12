@@ -2641,10 +2641,9 @@ function executiveReportView() {
   const puntos = (gain === '1' || gain === '-1') ? 'punto' : 'puntos';
   const days = [];
   let cierreMonth = null;
-  const pending = [];
   students.filter(s => s.home !== 'privado').forEach(s => {
     const fin = finalRecord(s);
-    if (!fin) { pending.push(s.name); return; }
+    if (!fin) return;
     const d = closeDate(s);
     if (cierreMonth == null) cierreMonth = d.month;
     if (days.indexOf(d.day) < 0) days.push(d.day);
@@ -2653,10 +2652,6 @@ function executiveReportView() {
   const mes = cierreMonth == null ? 'noviembre' : MESES[cierreMonth];
   const cierreLabel = !days.length ? '9 de noviembre' : days.length === 1 ? days[0]+' de '+mes : days.slice(0, -1).join(', ')+' y '+days[days.length - 1]+' de '+mes;
   const hasta = days.length ? days[days.length - 1]+' de '+mes : '24 de noviembre';
-  const pendingRows = base.filter(r => pending.indexOf(r.name) >= 0);
-  const cuenta = pendingRows.length
-    ? ' El '+close100+' junta el último oral de los '+base.length+': '+(base.length - pendingRows.length)+' con el cierre del '+cierreLabel+', y '+pendingRows.map(r => r.name+' con '+showScore(r.nov)+' de 25').join(' y ')+', que no tienen cierre.'
-    : '';
   const picture = { A1: 'Dice palabras y frases muy cortas si le dan tiempo.', A2: 'Dice frases cortas y se le entiende.', B1: 'Cuenta algo completo, seguido, sin que haya que ayudarle en cada frase.', B2: 'Sostiene el detalle de lo que dice.' }[bandNow];
   const bands = [
     ['A2', 'De 11 a 15', 'Dice frases cortas y se le entiende.'],
@@ -2684,9 +2679,6 @@ function executiveReportView() {
   const inicialDice = 'La idea ya estaba. Costaba sostenerla: ordenar la frase, volver cuando faltaba una palabra y no soltar el turno.';
   const medioDice = 'Aquí se vio el cambio. La idea duraba más. Cuando se les iba una palabra, volvían solos y la conversación seguía.';
   const finalDice = 'La base quedó firme. Desarrollan la idea, se recuperan y responden. Lo que todavía crece es la soltura y el cierre de lo que quieren decir.';
-  const sinCierre = pendingRows.length
-    ? ' '+pendingRows.map(r => r.name).join(' y ')+(pendingRows.length > 1 ? ' no tienen la final. Su última prueba es la del 9 de noviembre.' : ' no tiene la final. Su última prueba es la del 9 de noviembre.')
-    : '';
   const prom = groupCourseProm(rows);
   return '<article class="informe lit">'+
     '<div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Informe ejecutivo</span><div class="share"><button type="button" class="edit" id="exec-back">Volver al reporte de grupo</button></div></div>'+
@@ -2700,7 +2692,7 @@ function executiveReportView() {
     '<h2>Cuadro de referencia</h2>'+referenceChart('el grupo', bandNow, bandNext, true)+
     '<h2>Inicial</h2><p class="who">Lunes 20 de julio de 2026</p><div class="score"><b>'+start100+'</b><span>'+bandStart+'</span></div><p>'+esc(inicialDice)+'</p>'+entryBars+
     '<h2>9 de noviembre</h2><p class="who">Lunes 9 de noviembre de 2026</p><div class="score"><b>'+nov100+'</b><span>'+novBand+'</span></div><p>'+esc(medioDice)+'</p>'+
-    '<h2>Final</h2><p class="who">'+cierreLabel+' de 2026</p><div class="score"><b>'+close100+'</b><span>'+bandNow+'</span></div><p>'+esc(finalDice+sinCierre)+'</p>'+bars+
+    '<h2>Final</h2><p class="who">'+cierreLabel+' de 2026</p><div class="score"><b>'+close100+'</b><span>'+bandNow+'</span></div><p>'+esc(finalDice)+'</p>'+bars+
     '<h2>Los cuatro meses</h2>'+
     '<ul class="tl"><li class="key"><span class="dot"></span><b>20 jul</b><div>Inicial<em>'+bandStart+'</em></div></li><li><span class="dot"></span><b>25 ago</b><div>Conversación libre<em>1:40 pm</em></div></li><li><span class="dot"></span><b>26 oct</b><div>Conversación libre<em>10:20 am</em></div></li><li class="key"><span class="dot"></span><b>9 nov</b><div>Medición<em>'+novBand+'</em></div></li><li class="key"><span class="dot"></span><b>Cierre</b><div>'+cierreLabel+'<em>'+bandNow+'</em></div></li></ul>'+
     '<h2>Otra nota, otra escala</h2><div class="other">El promedio de las materias del grupo es <b>'+prom+'</b>. Esa cifra es el curso. El oral es otra cosa: es cómo hablan cuando tienen que sostener una idea.</div>'+
