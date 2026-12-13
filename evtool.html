@@ -144,6 +144,21 @@
   .pip.on { background: var(--blue); border-color: var(--blue); color: #fff; }
   .mean { margin: 8px 0 0; font-size: 13px; line-height: 1.4; color: var(--blue-d); }
   .mean.wait { color: var(--muted); }
+  .cas-list { display: flex; flex-direction: column; gap: 2px; }
+  .cas {
+    display: grid; grid-template-columns: 22px 1fr; gap: 8px; width: 100%;
+    text-align: left; border: 1px solid transparent; background: transparent;
+    border-radius: 8px; padding: 3px 8px; cursor: pointer; font: inherit; color: var(--ink);
+  }
+  .cas b { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .cas span { font-size: 13px; line-height: 1.35; font-weight: 500; color: var(--muted); }
+  .cas.on { background: var(--wash); border-color: var(--blue); }
+  .cas.on b, .cas.on span { color: var(--blue-d); font-weight: 650; }
+  .clock { margin: 6px 0 0; font-size: 12px; line-height: 1.4; color: var(--ink); }
+  .owner { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px 8px; margin: 0 0 16px; }
+  .owner h2 { margin: 14px 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--blue-d); }
+  .owner p, .owner li { font-size: 14px; line-height: 1.5; margin: 0 0 8px; }
+  .owner .peso { font-size: 40px; line-height: .9; font-weight: 700; color: var(--blue-d); font-variant-numeric: tabular-nums; }
   .edit { border: 1px solid var(--blue); background: #fff; color: var(--blue-d); border-radius: 999px; padding: 6px 12px; cursor: pointer; font-weight: 700; }
   .field-live { display: flex; gap: 8px; align-items: flex-start; min-width: 0; width: 100%; }
   .field-live .mean { flex: 1 1 auto; min-width: 0; margin: 0; }
@@ -647,6 +662,44 @@ const criteria = [
     'La razón y la idea se sostienen juntas.',
     'Plantea el problema y ofrece una salida clara.',
     'El argumento cierra con problema, razón y salida.'] }
+];
+const WORK = [
+  { id:'sce', name:'Comprensión del escenario', about:'Si entendió quién habla, qué pide y qué está en juego, antes de hablar.', levels:[
+    'Se congela. No se ve qué está pasando.',
+    'Oye palabras sueltas y aún traduce la situación.',
+    'Se le entiende una parte y se le pierde quién pide qué.',
+    'Nombra la situación y ya se puede trabajar.',
+    'Entiende quién habla y qué pide.',
+    'Entiende la situación y qué está en juego.',
+    'Lee el momento y ajusta lo que va a decir.',
+    'Entra al escenario completa: quién, qué pide y qué está en juego.'] },
+  { id:'rsp', name:'Capacidad de respuesta', about:'El silencio entre que el otro termina y esta persona empieza.', clock:'Referencia en tiempo real. Nativo: cerca de 200 ms. Proficient: de 500 a 700 ms. Aprendiz: desde 1.200 ms, a menudo 2.000 ms. Si pasa de 3.000 ms, el turno se cae.', levels:[
+    'Pasa de 3.000 ms. El turno se cae.',
+    'Cerca de 2.000 ms o más. Se oye la traducción.',
+    'De 1.200 ms para arriba. La frase arranca tarde.',
+    'Cerca de 1.000 ms. Hay pausa y la idea sale.',
+    'De 700 a 1.000 ms. La pausa es corta y todavía se arma.',
+    'De 500 a 700 ms. La frase ya está en inglés.',
+    'De 300 a 500 ms. Casi encima de la pregunta.',
+    'Cerca de 200 ms. La respuesta cae encima de la pregunta.'] },
+  { id:'imp', name:'Capacidad de improvisación', about:'Si arma una salida cuando el plan se rompe.', levels:[
+    'Se congela cuando el plan se rompe.',
+    'Vuelve a la frase ensayada y aún traduce.',
+    'Se le dificulta armar otra salida.',
+    'Sostiene una frase cuando la pregunta cambia.',
+    'Arma una salida con lo que tiene.',
+    'Cambia el plan y la idea sigue.',
+    'Improvisa y recupera el hilo.',
+    'El plan se rompe y la respuesta sigue clara.'] },
+  { id:'ep', name:'Escogencia de palabra', about:'Si elige la palabra que nombra la idea cuando hay presión.', levels:[
+    'Se congela al elegir la palabra.',
+    'Traduce y se queda con la primera palabra.',
+    'Se le dificulta dejar la palabra aproximada.',
+    'Elige una palabra y con ella se entiende.',
+    'Cambia la palabra si la primera no alcanza.',
+    'Elige la palabra que nombra la idea bajo presión.',
+    'Elige con precisión y la frase no se afloja.',
+    'La palabra justa entra en el momento.'] }
 ];
 const OPERATIVE = {
   'alice toro': { ig:5, st:5, ra:5, ps:5, r:4, score:24, classification:'Advanced', opportunity:'Responsiveness', note:'Muy buen inglés. Bajo presión olvida ciertas palabras. Muy buena organización y muy buen tiempo de respuesta. Debe mejorar la idea que expone.' },
@@ -1643,12 +1696,14 @@ function renderList() {
     if (!inProject(s)) return '';
     if (q && (s.name + s.company).toLowerCase().indexOf(q) < 0) return '';
     if (project === 'privado') {
-      const rows = (library[s.name] || []).filter(function (r) { return r && (oralSumOf(r) != null || expoMeanOf(r) != null); });
+      const rows = privateLib(s).filter(function (r) { return r && (oralSumOf(r) != null || expoMeanOf(r) != null); });
       rows.sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
       const last = rows[rows.length - 1];
       const bits = [];
       if (last && oralSumOf(last) != null) bits.push(oralSumOf(last) + '/25');
       if (last && expoMeanOf(last) != null) bits.push('exposición ' + expoMeanOf(last) + '/8');
+      const peso = last ? pesoOf(last.scores) : null;
+      if (peso && peso.pct != null) bits.push('peso ' + peso.pct + '%');
       const line = last && bits.length ? bits.join(' · ') + ' · ' + when(last.at, true) : 'Sin evaluación';
       return '<button class="stu' + (i===current?' on':'') + '" data-i="'+i+'"><b>'+esc(s.name)+'</b><em>'+esc(line)+'</em></button>';
     }
@@ -1923,15 +1978,33 @@ function enteredKpiNote(ed) {
     : '<p class="mean"><b>'+sum+'</b> en '+picked.length+' de 5. El score de 25 sale cuando los cinco tienen número.</p>';
   return '<h2>Score</h2>'+head;
 }
+function levelText(c, n) {
+  const v = Number(n);
+  if (!(v >= 1)) return '';
+  if (SAY_AHORA[c.name] && v <= 5) return ahoraSay(c.name, v);
+  return (c.levels && c.levels[v - 1]) || '';
+}
 function sheetRows(list, max) {
   const ed = edits[current];
   return list.map(c => {
     const value = ed.scores[c.id];
-    const line = value == null ? '' : (SAY_AHORA[c.name] ? ahoraSay(c.name, value) : c.levels[value - 1]);
+    const line = value == null ? '' : levelText(c, value);
     const say = value == null
       ? '<p class="mean wait">Elige un número para ver qué significa.</p>'
       : '<p class="mean">'+value+'. '+esc(line)+'</p>';
     return '<div class="row"><div class="lab"><b>'+esc(c.name)+'</b><span>'+esc(c.about)+'</span></div><div><div class="pips">'+pips(c.id, value, max)+'</div>'+say+'</div></div>';
+  }).join('');
+}
+function sheetCascade(list, max) {
+  const ed = edits[current];
+  return list.map(function (c) {
+    const value = ed.scores[c.id];
+    let buttons = '';
+    for (let n = 1; n <= max; n++) {
+      buttons += '<button type="button" class="cas'+(value===n?' on':'')+'" data-id="'+c.id+'" data-n="'+n+'"><b>'+n+'</b><span>'+esc(levelText(c, n))+'</span></button>';
+    }
+    const clock = c.clock ? '<p class="clock">'+esc(c.clock)+'</p>' : '';
+    return '<div class="row"><div class="lab"><b>'+esc(c.name)+'</b><span>'+esc(c.about)+'</span>'+clock+'</div><div class="cas-list">'+buttons+'</div></div>';
   }).join('');
 }
 function bindFiles() {
@@ -3127,6 +3200,11 @@ function installFichas() {
   if (!Array.isArray(rows)) return;
   rows.forEach(function (row) {
     if (!row || !row.added || !row.fichaSaved || !row.name) return;
+    const named = students.find(function (s) { return operativeKey(s.name) === operativeKey(row.name); });
+    if (named) {
+      if (row.role && !named.role) named.role = row.role;
+      return;
+    }
     if (students.some(function (s) { return s.addedId && s.addedId === row.addedId; })) return;
     students.push(row);
     edits.push({
@@ -3205,6 +3283,98 @@ function linkPrivateNote(s, text, at) {
   saveSent();
   if (s.added && s.fichaSaved) persistFichas();
 }
+function privateLib(s) {
+  if (!s) return [];
+  if (library[s.name]) return library[s.name];
+  const key = operativeKey(s.name);
+  const hit = Object.keys(library).find(function (name) { return operativeKey(name) === key; });
+  return hit ? library[hit] : [];
+}
+function privateRole(s) {
+  if (s && s.role) return s.role;
+  if (s && operativeKey(s.name) === 'daniela azofeifa') return 'Profesora de preescolar';
+  return '';
+}
+function workMeanOf(r) {
+  if (!r || !r.scores) return null;
+  const vals = WORK.map(function (c) { return r.scores[c.id]; }).filter(function (v) { return v != null && v !== '' && !isNaN(Number(v)); });
+  if (!vals.length) return null;
+  return Math.round((vals.reduce(function (a, b) { return a + Number(b); }, 0) / vals.length) * 10) / 10;
+}
+function pesoOf(scores) {
+  const rows = [];
+  function push(c, max, block) {
+    const n = Number(scores && scores[c.id]);
+    if (!(n >= 1 && n <= max)) return;
+    rows.push({ id: c.id, name: c.name, n: n, max: max, block: block, part: n / max, say: levelText(c, n) });
+  }
+  criteria.forEach(function (c) { push(c, 8, 'Exposición'); });
+  kpis.forEach(function (c) { push(c, 5, 'Oral'); });
+  WORK.forEach(function (c) { push(c, 8, 'Operativo'); });
+  const need = criteria.length + kpis.length + WORK.length;
+  if (!rows.length) return { rows: [], pct: null, need: need, have: 0, closed: false };
+  const pct = Math.round((rows.reduce(function (a, r) { return a + r.part; }, 0) / rows.length) * 1000) / 10;
+  return { rows: rows, pct: pct, need: need, have: rows.length, closed: rows.length === need };
+}
+function fell(row) {
+  return (row.max === 8 && row.n <= 4) || (row.max === 5 && row.n <= 3);
+}
+function holds(row) {
+  return (row.max === 8 && row.n >= 6) || (row.max === 5 && row.n >= 4);
+}
+const CLASS_STEP = {
+  link: 'En el aula, una instrucción de dos pasos: first y then.',
+  ideas: 'En el aula, una idea y un ejemplo. El crayón perdido y cómo lo encuentra el grupo.',
+  ps: 'En el aula, dos niños quieren el mismo juguete. Problema, una razón y el siguiente paso.',
+  sce: 'Antes de hablar, nombra quién pide y qué está en juego.',
+  rsp: 'Una pregunta de un niño. Se mide el silencio antes de que ella empiece, contra 200 ms, 500 a 700 ms y 1.200 ms.',
+  imp: 'La pintura se derrama. La pregunta no estaba ensayada y ella sigue.',
+  ep: 'La palabra del objeto, glue o share, en vez de una aproximada.'
+};
+function lineById(id) {
+  return criteria.concat(kpis).concat(WORK).find(function (c) { return c.id === id; });
+}
+function privateBrief(s) {
+  const rows = privateLib(s).filter(function (r) { return r && r.scores && (oralSumOf(r) != null || expoMeanOf(r) != null); });
+  rows.sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
+  const rec = rows[rows.length - 1];
+  const role = privateRole(s);
+  const who = esc(s.name) + (role ? ' · ' + esc(role) : '');
+  if (!rec) {
+    return '<section class="owner"><h2>Para la dueña</h2><p>'+who+'</p><p>Aún no hay una evaluación guardada. El peso no se calcula y no se estima ningún número.</p></section>';
+  }
+  const w = pesoOf(rec.scores);
+  const oral = oralSumOf(rec);
+  const expo = expoMeanOf(rec);
+  const work = workMeanOf(rec);
+  const low = w.rows.filter(fell).sort(function (a, b) { return a.part - b.part; });
+  const high = w.rows.filter(holds);
+  const missing = WORK.filter(function (c) { return !w.rows.some(function (row) { return row.id === c.id; }); });
+  const note = String((rec.obs || noteTextOf(s) || '')).trim();
+  const preschool = /preescolar/i.test(role);
+  const bits = [];
+  if (oral != null) bits.push('Oral '+oral+'/25');
+  if (expo != null) bits.push('Exposición '+expo+'/8');
+  if (work != null) bits.push('Operativo '+work+'/8');
+  const open = w.closed ? 'Entran las '+w.need+' líneas.' : 'Sale de las '+w.have+' líneas marcadas. Faltan '+(w.need - w.have)+' y no se les pone número.';
+  const profile = esc(s.name)+(role ? ' es '+esc(role.toLowerCase()) : '')+'. El peso de lo marcado es '+w.pct+'%. '+open+' '+(high.length ? 'Lo que sostiene: '+high.map(function (row) { return row.name+' '+row.n+'/'+row.max; }).join(', ')+'. ' : '')+(low.length ? 'Lo que baja: '+low.map(function (row) { return row.name+' '+row.n+'/'+row.max; }).join(', ')+'.' : 'Ninguna línea marcada está en el tramo bajo.');
+  const steps = low.map(function (row) {
+    const spec = lineById(row.id);
+    const next = spec && row.n < row.max ? levelText(spec, row.n + 1) : '';
+    const room = preschool && CLASS_STEP[row.id] ? ' '+CLASS_STEP[row.id] : '';
+    return '<li><b>'+esc(row.name)+' '+row.n+'/'+row.max+'.</b> '+esc(row.say)+(next ? ' La siguiente sesión sube un punto: '+esc(next) : '')+esc(room)+'</li>';
+  });
+  if (missing.length) {
+    steps.push('<li><b>Sin marca: '+esc(missing.map(function (c) { return c.name; }).join(', '))+'. </b>No se estiman. En la siguiente sesión se marcan con la frase a la vista. Capacidad de respuesta se mide contra el reloj: nativo cerca de 200 ms, proficient de 500 a 700 ms, aprendiz desde 1.200 ms.</li>');
+  }
+  if (/tiempo real|traduce/i.test(note) && missing.some(function (c) { return c.id === 'rsp'; })) {
+    steps.push('<li><b>Tiempo real.</b> La observación dice que aún traduce y no genera en tiempo real. No hay milisegundos guardados. Se miden en la siguiente sesión.</li>');
+  }
+  if (/tiempos|phrasal|prefij|sufij/i.test(note)) {
+    steps.push('<li><b>Tiempos, phrasals y prefijos.</b> Están escritos en la observación y no tienen número en esta evaluación. La siguiente sesión trabaja un verbo irregular y un verbo en -ed que ella usa en el aula, y ahí se marca Escogencia de palabra.</li>');
+  }
+  return '<section class="owner"><h2>Para la dueña</h2><p>'+who+'</p><p class="who">'+esc(obsWhen(rec.at))+'</p><p class="peso">'+w.pct+'%</p><p>'+esc(bits.join(' · ')+'. ')+esc(open)+' Cada línea pesa igual, llevada a la misma escala: el oral sobre 5 y el resto sobre 8. El porcentaje es el promedio de esas líneas. No es una nota nueva.</p><h2>Perfil</h2><p>'+profile+' El informe se queda en lo marcado.</p>'+(high.length ? '<h2>Lo que sostiene</h2><ul>'+high.map(function (row) { return '<li><b>'+esc(row.name)+' '+row.n+'/'+row.max+'.</b> '+esc(row.say)+'</li>'; }).join('')+'</ul>' : '')+(low.length ? '<h2>Lo que baja</h2><ul>'+low.map(function (row) { return '<li><b>'+esc(row.name)+' '+row.n+'/'+row.max+'.</b> '+esc(row.say)+'</li>'; }).join('')+'</ul>' : '')+(note ? '<h2>Observación guardada</h2><p>'+esc(note)+'</p>' : '')+'<h2>Estrategia</h2><ol>'+steps.join('')+'</ol></section>';
+}
 function privateFicha(s) {
   const text = noteTextOf(s);
   const at = noteAtOf(s);
@@ -3223,15 +3393,18 @@ function privateTool(s) {
   const ed = edits[current];
   const marking = ed && (ed.fresh || ed.editingId);
   const text = noteTextOf(s);
+  const live = ed ? pesoOf(ed.scores) : { pct: null, have: 0, need: 0 };
   const expoVals = ed ? criteria.map(function (c) { return ed.scores[c.id]; }).filter(function (v) { return v != null; }) : [];
   const expoMean = expoVals.length ? Math.round((expoVals.reduce(function (a, b) { return a + Number(b); }, 0) / expoVals.length) * 10) / 10 : null;
+  const workVals = ed ? WORK.map(function (c) { return ed.scores[c.id]; }).filter(function (v) { return v != null; }) : [];
+  const workMean = workVals.length ? Math.round((workVals.reduce(function (a, b) { return a + Number(b); }, 0) / workVals.length) * 10) / 10 : null;
   const kpiVals = ed ? kpis.map(function (c) { return ed.scores[c.id]; }).filter(function (v) { return v != null; }) : [];
   const kpiSum = kpiVals.reduce(function (a, b) { return a + Number(b); }, 0);
-  const result = '<div class="result">'+(expoMean == null ? '' : '<div><b>'+expoMean+'</b><span>Exposición · '+expoVals.length+' de 8 · pesa en esta evaluación</span></div>')+(kpiVals.length === 5 ? '<div><b>'+kpiSum+'</b><span>'+kpiSum+'/25 · KPI del oral</span></div>' : (kpiVals.length ? '<div><b>'+kpiSum+'</b><span>KPI · '+kpiVals.length+' de 5</span></div>' : ''))+'</div>';
+  const result = '<div class="result">'+(expoMean == null ? '' : '<div><b>'+expoMean+'</b><span>Exposición · '+expoVals.length+' de 8</span></div>')+(workMean == null ? '' : '<div><b>'+workMean+'</b><span>Operativo · '+workVals.length+' de 4</span></div>')+(kpiVals.length === 5 ? '<div><b>'+kpiSum+'</b><span>'+kpiSum+'/25 · KPI del oral</span></div>' : (kpiVals.length ? '<div><b>'+kpiSum+'</b><span>KPI · '+kpiVals.length+' de 5</span></div>' : ''))+(live.pct == null ? '' : '<div><b>'+live.pct+'%</b><span>Peso · '+live.have+' de '+live.need+' líneas</span></div>')+'</div>';
   const sheet = marking
-    ? '<div class="sheet"><div class="sheet-scroll"><h2>Exposición · 1 a 8</h2>'+sheetRows(criteria, 8)+'<h2>KPI del oral · 1 a 5</h2>'+sheetRows(kpis, 5)+'<h2>Observación</h2><div class="obs-box" style="padding:0 16px 16px"><textarea id="eval-note" placeholder="Observación de esta evaluación">'+esc((ed && ed.obs) || text)+'</textarea></div></div>'+result+'<div class="eval-actions"><button type="button" class="edit" id="drop">Descartar</button><button type="button" class="save" id="save">Guardar</button></div></div>'
+    ? '<div class="sheet"><div class="sheet-scroll"><h2>Exposición · 1 a 8</h2>'+sheetCascade(criteria, 8)+'<h2>Operativo · 1 a 8</h2>'+sheetCascade(WORK, 8)+'<h2>KPI del oral · 1 a 5</h2>'+sheetCascade(kpis, 5)+'<h2>Observación</h2><div class="obs-box" style="padding:0 16px 16px"><textarea id="eval-note" placeholder="Observación de esta evaluación">'+esc((ed && ed.obs) || text)+'</textarea></div></div>'+result+'<p class="sheet-note">La frase está a la vista. Se marca la que se oyó. El peso es el promedio de las líneas marcadas, cada una en su escala.</p><div class="eval-actions"><button type="button" class="edit" id="drop">Descartar</button><button type="button" class="save" id="save">Guardar</button></div></div>'
     : '<div class="eval-actions"><button type="button" class="edit" id="new">Nueva evaluación</button></div>';
-  return '<div class="who"><div><h1>'+esc(s.name)+'</h1></div></div>'+privateFicha(s)+'<div class="eval-block"><h2>Evaluaciones</h2><div class="lib">'+libraryHtml(s)+'</div>'+sheet+'</div>';
+  return '<div class="who"><div><h1>'+esc(s.name)+'</h1></div></div>'+privateFicha(s)+privateBrief(s)+'<div class="eval-block"><h2>Evaluaciones</h2><div class="lib">'+libraryHtml(s)+'</div>'+sheet+'</div>';
 }
 function personFichaView() {
   const d = personDraft || blankFicha();
@@ -3332,6 +3505,8 @@ function render() {
   const s = students[current];
   if (privado) {
     informeOn = false;
+    tab = 'eval';
+    viewMode = 'eval';
     form.innerHTML = privateTool(s);
     putHold();
     return;
@@ -3565,7 +3740,7 @@ function when(iso, dateOnly) {
   return new Date(iso).toLocaleString('es-CR', opt);
 }
 function libraryHtml(s) {
-  const list = mine();
+  const list = project === 'privado' ? privateLib(s) : mine();
   if (!list.length) return '<p class="empty">Aún no hay evaluaciones de '+esc(s.name)+'.</p>';
   return list.map(r => {
     const medicion = r.kind === 'medicion';
@@ -3573,9 +3748,10 @@ function libraryHtml(s) {
     const oral = oralSumOf(r);
     if (r.kind === 'final') return '<button type="button" class="stu'+(r.id===openId?' on':'')+'" data-rep="'+r.id+'"><b>'+esc('Evaluación final · '+when(r.at))+'</b><em>'+esc(oral != null ? 'Cierre · '+oral+' / 25 · '+bandOfOral(oral) : 'Cierre')+'</em></button>';
     const expo = project === 'privado' ? expoMeanOf(r) : null;
+    const peso = project === 'privado' ? pesoOf(r.scores) : null;
     const title = medicion ? 'Medición · '+when(r.at, true) : oral != null ? (project === 'kamuk' ? 'Medición · 9 nov 2026' : 'Medición · '+when(r.at, true)) : avance ? 'Evaluación · ilustra el avance · '+when(r.at) : (r.prueba ? r.prueba+' · ' : '')+when(r.at);
     const sub = project === 'privado' && !medicion
-      ? [oral != null ? oral+' / 25' : '', expo != null ? 'Exposición '+expo+' / 8' : ''].filter(Boolean).join(' · ') || 'Sin marcas'
+      ? [oral != null ? oral+' / 25' : '', expo != null ? 'Exposición '+expo+' / 8' : '', peso && peso.pct != null ? 'Peso '+peso.pct+'%' : ''].filter(Boolean).join(' · ') || 'Sin marcas'
       : medicion ? ('Inicio · entra en las notas · '+r.total+' / 25') : oral != null ? ('Dónde está · '+oral+' / 25') : avance ? ((project === 'kamuk' ? 'Ilustra el avance del 9 de noviembre.' : 'Ilustra el avance · '+when(r.at, true)+'.')+(r.mean==null?'':' · '+r.mean+' / 8')) : (r.mean==null?'Sin marcas de 1 a 8':r.mean+' / 8');
     return '<button type="button" class="stu'+(r.id===openId?' on':'')+'" data-rep="'+r.id+'"><b>'+esc(title)+'</b><em>'+esc(sub)+'</em></button>';
   }).join('');
@@ -3997,7 +4173,7 @@ function fresh(rep) {
   return !isNaN(at) && (Date.now() - at) <= 3 * 24 * 60 * 60 * 1000;
 }
 function blankScores() {
-  return { pron:null, ent:null, seg:null, del:null, pal:null, link:null, ideas:null, arg:null, ig:null, st:null, ra:null, ps:null, r:null };
+  return { pron:null, ent:null, seg:null, del:null, pal:null, link:null, ideas:null, arg:null, sce:null, rsp:null, imp:null, ep:null, ig:null, st:null, ra:null, ps:null, r:null };
 }
 function clearSheet() {
   const ed = edits[current];
@@ -4497,7 +4673,7 @@ document.body.addEventListener('click', e => {
     render();
     return;
   }
-  const pip = e.target.closest('.pip');
+  const pip = e.target.closest('.pip, .cas');
   if (pip) {
     if (!edits[current].fresh && !edits[current].editingId) return;
     edits[current].scores[pip.dataset.id] = +pip.dataset.n;
@@ -4624,7 +4800,61 @@ function showCurrentVideo() {
     render();
   });
 }
+function ensureDaniela() {
+  const hit = students.find(function (s) { return operativeKey(s.name) === 'daniela azofeifa'; });
+  if (hit) {
+    if (!hit.role) hit.role = 'Profesora de preescolar';
+    return;
+  }
+  students.push({
+    name: 'daniela Azofeifa',
+    section: '',
+    company: '',
+    qaLabel: 'Muestra',
+    ideas: null,
+    estructura: null,
+    recuperacion: null,
+    resolucion: null,
+    respuesta: null,
+    total: null,
+    start: null,
+    close: null,
+    prom: '',
+    nums: {},
+    gain: '',
+    note: '',
+    status: 'Muestra',
+    mission: '',
+    vision: '',
+    why: '',
+    kamukId: '',
+    phone: '',
+    contact: '',
+    colegio: '',
+    leadTrainer: '',
+    role: 'Profesora de preescolar',
+    sample: true,
+    home: 'privado',
+    added: true,
+    fichaSaved: true,
+    addedId: 'daniela-azofeifa'
+  });
+  edits.push({
+    scores: blankScores(),
+    obs: '',
+    draft: '',
+    startScore: null,
+    startNote: '',
+    pdfs: [],
+    audio: null,
+    video: null,
+    editingId: null,
+    fresh: false,
+    prueba: ''
+  });
+}
 installFichas();
+ensureDaniela();
 applyFinalDates();
 stampObs();
 renderList();
