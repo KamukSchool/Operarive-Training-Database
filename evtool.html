@@ -3404,7 +3404,10 @@ function privateTool(s) {
   const sheet = marking
     ? '<div class="sheet"><div class="sheet-scroll"><h2>Exposición · 1 a 8</h2>'+sheetCascade(criteria, 8)+'<h2>Operativo · 1 a 8</h2>'+sheetCascade(WORK, 8)+'<h2>KPI del oral · 1 a 5</h2>'+sheetCascade(kpis, 5)+'<h2>Observación</h2><div class="obs-box" style="padding:0 16px 16px"><textarea id="eval-note" placeholder="Observación de esta evaluación">'+esc((ed && ed.obs) || text)+'</textarea></div></div>'+result+'<p class="sheet-note">La frase está a la vista. Se marca la que se oyó. El peso es el promedio de las líneas marcadas, cada una en su escala.</p><div class="eval-actions"><button type="button" class="edit" id="drop">Descartar</button><button type="button" class="save" id="save">Guardar</button></div></div>'
     : '<div class="eval-actions"><button type="button" class="edit" id="new">Nueva evaluación</button></div>';
-  return '<div class="who"><div><h1>'+esc(s.name)+'</h1></div></div>'+privateFicha(s)+privateBrief(s)+'<div class="eval-block"><h2>Evaluaciones</h2><div class="lib">'+libraryHtml(s)+'</div>'+sheet+'</div>';
+  return '<div class="who"><div><h1>'+esc(s.name)+'</h1></div><div class="tools"><button type="button" class="gen" id="informe">Generar reporte</button></div></div>'+privateFicha(s)+'<div class="eval-block"><h2>Evaluaciones</h2><div class="lib">'+libraryHtml(s)+'</div>'+sheet+'</div>';
+}
+function privateReportView(s) {
+  return '<article class="informe"><div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Informe</span><div class="share"><button type="button" class="edit" id="informe-back">Volver a la ficha</button></div></div>'+privateBrief(s)+'</article>';
 }
 function personFichaView() {
   const d = personDraft || blankFicha();
@@ -3504,10 +3507,9 @@ function render() {
   }
   const s = students[current];
   if (privado) {
-    informeOn = false;
     tab = 'eval';
     viewMode = 'eval';
-    form.innerHTML = privateTool(s);
+    form.innerHTML = informeOn ? privateReportView(s) : privateTool(s);
     putHold();
     return;
   }
@@ -4567,7 +4569,7 @@ document.body.addEventListener('click', e => {
   if (e.target.id === 'exec-open') { execOn = true; render(); return; }
   if (e.target.id === 'exec-back') { execOn = false; render(); return; }
   if (e.target.id === 'send-mail' && students[current]) { sendInformeMail(students[current]); return; }
-  if (e.target.id === 'informe') { if (project === 'privado') return; informeOn = true; openId = null; viewMode = 'eval'; render(); return; }
+  if (e.target.id === 'informe') { informeOn = true; openId = null; viewMode = 'eval'; render(); return; }
   if (e.target.id === 'informe-back') { informeOn = false; render(); return; }
   const finalBox = document.getElementById('final-box');
   if (e.target.id === 'final-open') {
