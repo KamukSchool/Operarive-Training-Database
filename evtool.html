@@ -2751,7 +2751,15 @@ function informeView(s) {
     (kamukReport ? '<h2>Los cuatro meses</h2>'+timeline : (evals.length ? '<h2>'+esc(!lastEv || lastEv === firstEv ? (firstEv ? when(firstEv.at, true) : '') : when(firstEv.at, true)+' al '+when(lastEv.at, true))+'</h2>'+timeline : ''))+
     '<h2>Otra nota, otra escala</h2><div class="other">El promedio de sus materias en el curso es <b>'+(s.prom || '—')+'</b>. Esa cifra no es el '+close+'. El '+close+' de 25 es solo el inglés hablado de esta prueba.</div>'+
     vidHtml+
-    '<p>'+esc(queSignifica(shown))+'</p>'+
+    '<p>'+esc((function () {
+      if (kamukReport || operativeKey(s.name) !== 'daniela azofeifa') return queSignifica(shown);
+      for (let i = evals.length - 1; i >= 0; i--) {
+        const t = String((evals[i] && evals[i].obs) || '').trim();
+        if (t) return t;
+      }
+      const note = String((s && s.note) || '').trim();
+      return note || queSignifica(shown);
+    })())+'</p>'+
     '</article>';
 }
 function groupCohortRows() {
