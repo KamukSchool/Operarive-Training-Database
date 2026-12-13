@@ -1962,7 +1962,7 @@ function fichaHtml(s) {
   ];
   if (project === 'kamuk') rows.push(['Trainers', 'Robert Grego']);
   rows.push(
-    ['Lead Trainer', 'Johnny Ramirez M'],
+    ['Lead Trainer', s.added ? (s.leadTrainer || '—') : 'Johnny Ramirez M'],
     ['Teléfono', s.phone || PHONE[s.name] || '—'],
     ['Colegio', s.colegio || (project === 'kamuk' ? 'Colegio Kamuk' : (project === 'muni' ? 'Municipalidad COR' : 'Estudiante privado'))],
     ['Kamuk ID', s.kamukId || '—']
@@ -3000,7 +3000,8 @@ function blankFicha() {
     why: '',
     kamukId: '',
     phone: '',
-    colegio: 'Estudiante privado',
+    colegio: '',
+    leadTrainer: '',
     sample: true,
     home: 'privado',
     added: true,
@@ -3022,6 +3023,7 @@ function readFichaForm() {
   };
   personDraft.name = take('pf-name');
   personDraft.section = take('pf-section');
+  personDraft.leadTrainer = take('pf-trainer');
   personDraft.phone = take('pf-phone');
   personDraft.colegio = take('pf-colegio') || 'Estudiante privado';
   personDraft.kamukId = take('pf-id');
@@ -3102,11 +3104,11 @@ function saveFicha() {
 function personFichaView() {
   const d = personDraft || blankFicha();
   const saved = !!d.fichaSaved;
-  return '<article class="informe"><div class="who"><div><h1>'+(d.name ? esc(d.name) : 'Nueva persona')+'</h1><p>La ficha sigue el formato de Johnny Ramirez Mena. Guárdala para poder evaluar.</p></div><div class="tools"><button type="button" class="edit" id="person-back">Volver</button></div></div>'+
+  return '<article class="informe"><div class="who"><div><h1>'+(d.name ? esc(d.name) : 'Nueva persona')+'</h1><p>Guardá la ficha. Después se puede evaluar.</p></div><div class="tools"><button type="button" class="edit" id="person-back">Volver</button></div></div>'+
     '<section class="ficha">'+
     fichaField('Nombre', 'pf-name', d.name)+
     fichaField('Grado', 'pf-section', d.section)+
-    '<div><span>Lead Trainer</span><b>Johnny Ramirez M</b></div>'+
+    fichaField('Lead Trainer', 'pf-trainer', d.leadTrainer)+
     fichaField('Teléfono', 'pf-phone', d.phone)+
     fichaField('Colegio', 'pf-colegio', d.colegio)+
     fichaField('Kamuk ID', 'pf-id', d.kamukId)+
