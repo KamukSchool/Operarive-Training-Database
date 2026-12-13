@@ -98,6 +98,8 @@
   .ficha > div { display: grid; grid-template-columns: 140px 1fr; border-bottom: 1px solid var(--line); }
   .ficha > div:last-child { border-bottom: 0; }
   .ficha span { padding: 12px 16px; color: var(--muted); font-size: 13px; }
+  .ficha input, .ficha textarea { width: 100%; border: 0; background: transparent; padding: 12px 16px; font: inherit; color: var(--ink); resize: vertical; }
+  #people-cam { width: 100%; max-height: 220px; background: #111; border-radius: 12px; display: block; margin: 8px 0; }
   .ficha b { padding: 12px 16px; font-weight: 650; line-height: 1.45; }
   .informe { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 28px 32px 36px; }
   .informe h1 { margin: 8px 0 0; font-size: 32px; letter-spacing: -.03em; }
@@ -1961,8 +1963,8 @@ function fichaHtml(s) {
   if (project === 'kamuk') rows.push(['Trainers', 'Robert Grego']);
   rows.push(
     ['Lead Trainer', 'Johnny Ramirez M'],
-    ['Teléfono', PHONE[s.name] || '—'],
-    ['Colegio', project === 'kamuk' ? 'Colegio Kamuk' : (project === 'muni' ? 'Municipalidad COR' : 'Estudiante privado')],
+    ['Teléfono', s.phone || PHONE[s.name] || '—'],
+    ['Colegio', s.colegio || (project === 'kamuk' ? 'Colegio Kamuk' : (project === 'muni' ? 'Municipalidad COR' : 'Estudiante privado'))],
     ['Kamuk ID', s.kamukId || '—']
   );
   return '<section class="ficha">'+rows.map(r => '<div><span>'+esc(r[0])+'</span>'+fieldHtml(s.name, 'ficha-'+r[0], r[1])+'</div>').join('')+'</section>';
@@ -2760,6 +2762,9 @@ function putHold() {
   requestAnimationFrame(() => { apply(); requestAnimationFrame(apply); });
 }
 let peopleOn = false;
+let personOn = false;
+let personDraft = null;
+let needCam = false;
 let people = [];
 let peopleDraft = null;
 const PEOPLE_ORAL = [
@@ -2906,21 +2911,32 @@ function peopleRecordToggle() {
     const blob = new Blob(peopleChunks, { type: rec.mimeType || 'video/webm' });
     peopleChunks = [];
     peopleRec = null;
-    if (!blob.size || !peopleDraft) { if (peopleOn) render(); return; }
+    if (!blob.size) { render(); return; }
     const fileId = fileKey();
-    const name = (peopleDraft.name || 'profesora') + '.webm';
+    const who = students[current];
+    const name = ((peopleOn && peopleDraft && peopleDraft.name) || (who && who.name) || 'evaluacion') + '.webm';
     putBlob(fileId, { name: name, type: blob.type, blob: blob }).then(function () {
-      readPeopleForm();
-      if (!peopleDraft) return;
-      peopleDraft.video = { name: name, type: blob.type, fileId: fileId, url: URL.createObjectURL(blob) };
-      const idx = people.findIndex(function (x) { return x.id === peopleDraft.id; });
-      if (idx >= 0) people[idx] = peopleDraft;
-      savePeople();
-      if (peopleOn) render();
+      const clip = { name: name, type: blob.type, fileId: fileId, url: URL.createObjectURL(blob), saved: true };
+      if (peopleOn && peopleDraft) {
+        readPeopleForm();
+        if (!peopleDraft) return;
+        peopleDraft.video = clip;
+        const idx = people.findIndex(function (x) { return x.id === peopleDraft.id; });
+        if (idx >= 0) people[idx] = peopleDraft;
+        savePeople();
+        render();
+        return;
+      }
+      const ed = edits[current];
+      if (ed && (ed.fresh || ed.editingId)) {
+        ed.video = clip;
+        saveSheet();
+      }
+      render();
     });
   };
   rec.start();
-  if (peopleOn) render();
+  render();
 }
 function loadPeople() {
   try {
@@ -2960,6 +2976,154 @@ function peopleView() {
   return '<article class="informe"><div class="who"><div><h1>Personas</h1><p>Aparte de Kamuk. No entran al reporte del grupo.</p></div><div class="tools"><button type="button" class="gen" id="people-new">Ficha en blanco</button><button type="button" class="edit" id="people-back">Volver</button></div></div>'+
     (list ? '<p>'+list+'</p>' : '')+form+'</article>';
 }
+function blankFicha() {
+  return {
+    name: '',
+    section: '',
+    company: '',
+    qaLabel: 'Muestra',
+    ideas: null,
+    estructura: null,
+    recuperacion: null,
+    resolucion: null,
+    respuesta: null,
+    total: null,
+    start: null,
+    close: null,
+    prom: '',
+    nums: {},
+    gain: '',
+    note: '',
+    status: 'Muestra',
+    mission: '',
+    vision: '',
+    why: '',
+    kamukId: '',
+    phone: '',
+    colegio: 'Estudiante privado',
+    sample: true,
+    home: 'privado',
+    added: true,
+    fichaSaved: false,
+    addedId: 'a' + Date.now().toString(36)
+  };
+}
+function fichaField(label, id, value, area) {
+  const control = area
+    ? '<textarea id="'+id+'">'+esc(value || '')+'</textarea>'
+    : '<input id="'+id+'" value="'+attr(value || '')+'">';
+  return '<div><span>'+esc(label)+'</span>'+control+'</div>';
+}
+function readFichaForm() {
+  if (!personDraft) personDraft = blankFicha();
+  const take = function (id) {
+    const el = document.getElementById(id);
+    return el ? el.value.trim() : '';
+  };
+  personDraft.name = take('pf-name');
+  personDraft.section = take('pf-section');
+  personDraft.phone = take('pf-phone');
+  personDraft.colegio = take('pf-colegio') || 'Estudiante privado';
+  personDraft.kamukId = take('pf-id');
+  personDraft.company = take('pf-company');
+  personDraft.mission = take('pf-mission');
+  personDraft.vision = take('pf-vision');
+  personDraft.why = take('pf-why');
+  personDraft.gain = take('pf-gain');
+  personDraft.home = 'privado';
+  personDraft.sample = true;
+  personDraft.added = true;
+  return personDraft;
+}
+function persistFichas() {
+  const rows = students.filter(function (s) { return s.added && s.fichaSaved; }).map(function (s) {
+    return JSON.parse(JSON.stringify(s));
+  });
+  try { localStorage.setItem('evtool-fichas-v1', JSON.stringify(rows)); } catch (e) {}
+}
+function installFichas() {
+  let rows = [];
+  try { rows = JSON.parse(localStorage.getItem('evtool-fichas-v1') || '[]'); } catch (e) { rows = []; }
+  if (!Array.isArray(rows)) return;
+  rows.forEach(function (row) {
+    if (!row || !row.added || !row.fichaSaved || !row.name) return;
+    if (students.some(function (s) { return s.addedId && s.addedId === row.addedId; })) return;
+    students.push(row);
+    edits.push({
+      scores: blankScores(),
+      obs: '',
+      draft: '',
+      startScore: row.start,
+      startNote: '',
+      pdfs: [],
+      audio: null,
+      video: null,
+      editingId: null,
+      fresh: false,
+      prueba: ''
+    });
+    if (row.phone) PHONE[row.name] = row.phone;
+  });
+}
+function saveFicha() {
+  const p = readFichaForm();
+  const warn = document.getElementById('person-warn');
+  if (!p.name) {
+    if (warn) warn.textContent = 'Escribe el nombre.';
+    return;
+  }
+  p.fichaSaved = true;
+  if (p.phone) PHONE[p.name] = p.phone;
+  let idx = students.findIndex(function (s) { return s.addedId && s.addedId === p.addedId; });
+  if (idx < 0) {
+    students.push(p);
+    edits.push({
+      scores: blankScores(),
+      obs: '',
+      draft: '',
+      startScore: null,
+      startNote: '',
+      pdfs: [],
+      audio: null,
+      video: null,
+      editingId: null,
+      fresh: false,
+      prueba: ''
+    });
+    idx = students.length - 1;
+  } else {
+    students[idx] = p;
+  }
+  personDraft = p;
+  persistFichas();
+  current = idx;
+  render();
+}
+function personFichaView() {
+  const d = personDraft || blankFicha();
+  const saved = !!d.fichaSaved;
+  return '<article class="informe"><div class="who"><div><h1>'+(d.name ? esc(d.name) : 'Nueva persona')+'</h1><p>La ficha sigue el formato de Johnny Ramirez Mena. Guárdala para poder evaluar.</p></div><div class="tools"><button type="button" class="edit" id="person-back">Volver</button></div></div>'+
+    '<section class="ficha">'+
+    fichaField('Nombre', 'pf-name', d.name)+
+    fichaField('Grado', 'pf-section', d.section)+
+    '<div><span>Lead Trainer</span><b>Johnny Ramirez M</b></div>'+
+    fichaField('Teléfono', 'pf-phone', d.phone)+
+    fichaField('Colegio', 'pf-colegio', d.colegio)+
+    fichaField('Kamuk ID', 'pf-id', d.kamukId)+
+    '</section>'+
+    '<h2 class="sec-h">Proyecto</h2>'+
+    '<section class="ficha">'+
+    fichaField('Empresa', 'pf-company', d.company)+
+    fichaField('Misión', 'pf-mission', d.mission, true)+
+    fichaField('Visión', 'pf-vision', d.vision, true)+
+    fichaField('Why', 'pf-why', d.why, true)+
+    '</section>'+
+    '<h2 class="sec-h">Lo que hizo</h2>'+
+    '<section class="ficha">'+fichaField('Lo que hizo', 'pf-gain', d.gain, true)+'</section>'+
+    '<p class="who" id="person-warn">'+(saved ? 'Ficha guardada. Ya se puede evaluar.' : '')+'</p>'+
+    '<div class="tools"><button type="button" class="save'+(saved ? ' on' : '')+'" id="person-save">'+(saved ? 'Ficha guardada' : 'Guardar')+'</button>'+
+    '<button type="button" class="gen" id="person-eval"'+(saved ? '' : ' disabled')+'>Evaluar</button></div></article>';
+}
 function render() {
   const form = document.getElementById('form');
   takeHold();
@@ -2975,6 +3139,16 @@ function render() {
   const kamuk = project === 'kamuk';
   const privado = project === 'privado';
   if (stats) stats.hidden = !kamuk;
+  if (personOn) {
+    if (crumb) crumb.textContent = 'Nueva persona';
+    if (stats) stats.hidden = true;
+    if (goStudents) goStudents.hidden = true;
+    if (goGroup) goGroup.hidden = true;
+    if (bodyEl) { bodyEl.classList.add('solo'); bodyEl.classList.remove('rail'); }
+    form.innerHTML = personFichaView();
+    putHold();
+    return;
+  }
   if (peopleOn) {
     if (crumb) crumb.textContent = 'Personas · aparte de Kamuk';
     if (stats) stats.hidden = true;
@@ -3043,6 +3217,8 @@ function render() {
     ? '<button type="button" class="edit" id="drop">Descartar</button><button type="button" class="save'+(savedMark?' on':'')+'" id="save">'+(savedMark?'Evaluación guardada':ed.isFinal?'Guardar evaluación final':'Guardar evaluación')+'</button>'
     : '';
   const pruebaBar = '<div class="prueba">'+PRUEBAS.map(name => '<button type="button" data-prueba="'+esc(name)+'"'+(ed.prueba===name?' class="on"':'')+'>'+esc(name)+'</button>').join('')+'</div>'+(needPrueba && !ed.prueba ? '<p class="mean wait" style="padding:0 16px">Elige la prueba.</p>' : '');
+  const camOn = peopleTracksOk(peopleCam);
+  const camBlock = '<h2>Cámara y micrófono</h2><video id="people-cam" autoplay playsinline muted></video><p class="who" id="people-cam-note">'+(peopleRec && peopleRec.state==='recording' ? 'Grabando con cámara y micrófono.' : (camOn ? 'Cámara y micrófono activos.' : 'Conecta la cámara y el micrófono. Los dos tienen que estar activos.'))+'</p><button type="button" class="gen" id="people-rec">'+(peopleRec && peopleRec.state==='recording' ? 'Detener' : 'Grabar')+'</button>'+(needCam && !camOn ? '<p class="mean wait" id="need-cam">Para guardar esta evaluación conecta la cámara y el micrófono.</p>' : '');
   const sheet = marking
     ? '<div class="sheet"><div class="sheet-scroll">'+(ed.isFinal ? '<p class="final-flag">Evaluación final de '+esc(s.name)+'</p>' : '')+pruebaBar+'<h2>Exposición · 1 a 8</h2>'+rows+'<h2>KPI del oral · 1 a 5</h2>'+kpiRows+kpiNote+'<h2>Comentario</h2><div class="obs-box" style="padding:0 16px 16px"><textarea id="eval-note" placeholder="Comentario de esta evaluación">'+esc(ed.obs || '')+'</textarea></div></div><div class="result">'+(mean==null ? '' : '<div><b>'+mean+'</b><span>Exposición · '+vals.length+' de 8 · cuenta en los KPI</span></div>')+kpiBox+'</div><p class="sheet-note">Exposición y KPI van separados. El score y la explicación salen de los números que marcas. El comentario queda en esta evaluación.</p></div>'
     : finalView(s);
@@ -3058,7 +3234,7 @@ function render() {
     wins+
     fichaHtml(s)+
     '<div class="tabs"><button type="button" data-tab="eval"'+(tab==='eval'?' class="on"':'')+'>Evaluaciones</button>'+(s.out === '2026-07-20' ? '' : '<button type="button" data-tab="asig"'+(tab==='asig'?' class="on"':'')+'>Asignaciones</button><button type="button" data-tab="proy"'+(tab==='proy'?' class="on"':'')+'>Proyecto</button>')+'</div>'+
-    (tab==='eval' ? '<div class="eval-block"><h2>Evaluaciones</h2><div class="lib">'+libraryHtml(s)+'</div>'+finalView(s)+'<div class="eval-actions">'+(s.out === '2026-07-20' ? '' : (finalRep ? '<span class="final-done">Evaluación final cerrada · '+esc(when(finalRep.at))+'</span>' : '<button type="button" class="edit" id="new">Nueva evaluación</button>'+(marking ? '' : '<button type="button" class="gen" id="final-open">Generar evaluación final</button>'))+actions)+'</div>'+(marking && needPrueba && !ed.prueba ? '<p class="mean wait" id="need-prueba">Elige la prueba. Si no, no se guarda y el formulario sigue abierto.</p>' : '')+(marking && ed.isFinal && needFive ? '<p class="mean wait" id="need-five">Para guardar la evaluación final marca los cinco KPI del oral, de 1 a 5.</p>' : '')+(savedMark && !marking ? '<p class="mean" id="save-state">Guardando…</p>' : '')+(marking ? sheet : '')+'</div>' : '')+
+    (tab==='eval' ? '<div class="eval-block"><h2>Evaluaciones</h2><div class="lib">'+libraryHtml(s)+'</div>'+finalView(s)+(marking ? camBlock : '')+'<div class="eval-actions">'+(s.out === '2026-07-20' ? '' : (finalRep ? '<span class="final-done">Evaluación final cerrada · '+esc(when(finalRep.at))+'</span>' : '<button type="button" class="edit" id="new">Nueva evaluación</button>'+(marking ? '' : '<button type="button" class="gen" id="final-open">Generar evaluación final</button>'))+actions)+'</div>'+(marking && needPrueba && !ed.prueba ? '<p class="mean wait" id="need-prueba">Elige la prueba. Si no, no se guarda y el formulario sigue abierto.</p>' : '')+(marking && ed.isFinal && needFive ? '<p class="mean wait" id="need-five">Para guardar la evaluación final marca los cinco KPI del oral, de 1 a 5.</p>' : '')+(savedMark && !marking ? '<p class="mean" id="save-state">Guardando…</p>' : '')+(marking ? sheet : '')+'</div>' : '')+
     (tab==='asig' ? (s.out === '2026-07-20' ? '<p class="empty">Sin asignaciones.</p>' : '<div class="panel"><table><tr><th>Asignación</th><th>Nota</th><th>Observación</th></tr>'+assignments(s)+'</table></div>') : '')+
     (tab==='proy' ? proyectoHtml(s) : '');
 
@@ -3076,6 +3252,8 @@ function render() {
     ((ed.pdfs||[]).some(f => f.fileId) || (ed.audio && ed.audio.fileId) ? '<p class="mean">Guardado.</p>' : '');
   { const fc = form.querySelector('.ficha'); if (fc && !opened && viewMode === 'eval' && !informeOn && s.out !== '2026-07-20') fc.insertAdjacentHTML('afterend', '<section class="ficha-side"><div>'+obsPart+'</div><div>'+filesPart+'</div></section>'); }
   bindFiles();
+  if (marking) bindPeopleCam();
+  else if (!peopleOn && !(peopleRec && peopleRec.state === 'recording')) stopPeopleCam();
   const gq = document.getElementById('gq');
   if (gq) gq.addEventListener('input', () => {
     glossQ = gq.value;
@@ -3703,7 +3881,18 @@ function writeBack(rep, snap) {
   rep.mean = snap.mean;
   rep.grade = snap.grade;
 }
+function evalCamReady() {
+  const note = document.getElementById('eval-note');
+  if (note && edits[current]) edits[current].obs = note.value;
+  if (peopleTracksOk(peopleCam)) { needCam = false; return true; }
+  needCam = true;
+  peopleCam = null;
+  bindPeopleCam();
+  render();
+  return false;
+}
 function saveDraft() {
+  if (!evalCamReady()) return;
   const ed = edits[current];
   const note = document.getElementById('eval-note');
   if (note) ed.obs = note.value;
@@ -3740,6 +3929,8 @@ function saveDraft() {
   }
   clearSheet();
   saveSheet();
+  stopPeopleCam();
+  needCam = false;
   savedMark = !!markedAny;
   openId = null;
   informeOn = false;
@@ -3763,6 +3954,7 @@ function saveDraft() {
   });
 }
 function generate() {
+  if (!evalCamReady()) return;
   const ed = edits[current];
   if (!ed.prueba) { needPrueba = true; render(); return; }
   needPrueba = false;
@@ -3930,6 +4122,7 @@ document.getElementById('gate-form').addEventListener('submit', e => {
 });
 document.getElementById('project').addEventListener('change', e => {
   peopleOn = false;
+  personOn = false;
   stopPeopleCam();
   project = e.target.value;
   if (project === 'kamuk') { groupOn = true; bandOn = ''; informeOn = false; execOn = false; openId = null; }
@@ -3938,13 +4131,41 @@ document.getElementById('project').addEventListener('change', e => {
 });
 document.body.addEventListener('click', e => {
   if (e.target.closest('#go-people')) {
-    peopleOn = true;
-    if (!peopleDraft) peopleDraft = blankPerson();
+    peopleOn = false;
+    stopPeopleCam();
+    personOn = true;
+    personDraft = blankFicha();
+    render();
+    return;
+  }
+  if (e.target.closest('#person-back')) { personOn = false; render(); return; }
+  if (e.target.closest('#person-save')) { saveFicha(); return; }
+  if (e.target.closest('#person-eval')) {
+    if (!personDraft || !personDraft.fichaSaved) return;
+    personOn = false;
+    peopleOn = false;
+    project = 'privado';
+    groupOn = false;
+    informeOn = false;
+    execOn = false;
+    openId = null;
+    tab = 'eval';
+    viewMode = 'eval';
+    const sel = document.getElementById('project');
+    if (sel) sel.value = 'privado';
+    const idx = students.findIndex(function (s) { return s.addedId && personDraft && s.addedId === personDraft.addedId; });
+    if (idx >= 0) current = idx;
     render();
     return;
   }
   if (e.target.closest('#people-back')) { peopleOn = false; stopPeopleCam(); render(); return; }
-  if (e.target.closest('#people-rec')) { readPeopleForm(); peopleRecordToggle(); return; }
+  if (e.target.closest('#people-rec')) {
+    readPeopleForm();
+    const note = document.getElementById('eval-note');
+    if (note && edits[current]) edits[current].obs = note.value;
+    peopleRecordToggle();
+    return;
+  }
   if (e.target.closest('#people-new')) { peopleDraft = blankPerson(); render(); return; }
   const personBtn = e.target.closest('[data-person]');
   if (personBtn) {
@@ -4254,6 +4475,7 @@ function showCurrentVideo() {
     render();
   });
 }
+installFichas();
 applyFinalDates();
 stampObs();
 renderList();
