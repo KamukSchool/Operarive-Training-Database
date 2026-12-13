@@ -1735,6 +1735,14 @@ function inProject(s) {
   return false;
 }
 function listMark(s) {
+  if (project === 'kamuk') {
+    const raw = s.prom == null || s.prom === '' ? '' : String(s.prom).trim();
+    const n = parseFloat(raw.replace(',', '.'));
+    const rows = (library[s.name] || []).filter(function (r) { return r && r.at; });
+    rows.sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
+    const last = rows[rows.length - 1];
+    return { pct: isNaN(n) ? null : n, text: raw || null, sub: last ? when(last.at, true) : (s.company || '') };
+  }
   const rows = ((project === 'privado' || s.home === 'privado') ? privateLib(s) : (library[s.name] || [])).filter(function (r) {
     return r && r.scores && pesoOf(r.scores).pct != null;
   });
@@ -1753,7 +1761,7 @@ function renderList() {
     if (q && (s.name + s.company).toLowerCase().indexOf(q) < 0) return '';
     const mark = listMark(s);
     const cls = mark.pct == null ? 'n' : mark.pct >= 75 ? 'g' : mark.pct >= 60 ? 'y' : 'r';
-    const label = mark.pct == null ? '—' : (Math.round(mark.pct * 10) / 10).toFixed(1) + '%';
+    const label = mark.text != null ? mark.text : (mark.pct == null ? '—' : (Math.round(mark.pct * 10) / 10).toFixed(1) + '%');
     return '<button class="stu'+(i===current?' on':'')+'" data-i="'+i+'"><span class="stu-name"><b>'+esc(s.name)+'</b><small>'+esc(mark.sub)+'</small></span><span class="chip '+cls+'">'+label+'</span></button>';
   }).join('');
 }
