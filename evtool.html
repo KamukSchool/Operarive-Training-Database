@@ -1642,6 +1642,13 @@ function renderList() {
   list.innerHTML = students.map((s, i) => {
     if (!inProject(s)) return '';
     if (q && (s.name + s.company).toLowerCase().indexOf(q) < 0) return '';
+    if (project === 'privado') {
+      const rows = (library[s.name] || []).filter(function (r) { return r && oralSumOf(r) != null; });
+      rows.sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
+      const last = rows[rows.length - 1];
+      const line = last ? oralSumOf(last) + '/25 · ' + when(last.at, true) : 'Sin evaluación';
+      return '<button class="stu' + (i===current?' on':'') + '" data-i="'+i+'"><b>'+esc(s.name)+'</b><em>'+esc(line)+'</em></button>';
+    }
     const prom = s.prom || '—';
     const oral = s.start == null ? '—' : (s.start+(s.close!=null && s.close!==s.start?' → '+s.close:'')+'/25');
     return '<button class="stu' + (i===current?' on':'') + '" data-i="'+i+'"><b>'+esc(s.name)+'</b><em>'+esc(s.company)+' · '+oral+' · '+prom+'</em></button>';
@@ -3167,6 +3174,50 @@ function saveFicha() {
   current = idx;
   render();
 }
+function noteTextOf(s) {
+  if (s && s.note) return String(s.note);
+  const msgs = s ? obsMessages(s) : [];
+  return msgs.length ? obsText(msgs[msgs.length - 1]) : '';
+}
+function noteAtOf(s) {
+  const msgs = s ? obsMessages(s) : [];
+  return msgs.length ? msgs[msgs.length - 1].at : '';
+}
+function linkPrivateNote(s, text, at) {
+  const body = String(text || '').trim();
+  if (!s || !body) return;
+  s.note = body;
+  if (!sentObs[s.name]) sentObs[s.name] = [];
+  const rows = sentObs[s.name];
+  const last = rows[rows.length - 1];
+  if (last && obsText(last) === body) last.at = at;
+  else rows.push({ text: body, at: at });
+  saveSent();
+  if (s.added && s.fichaSaved) persistFichas();
+}
+function privateFicha(s) {
+  const text = noteTextOf(s);
+  const at = noteAtOf(s);
+  const rows = [
+    ['Nombre', s.name || '—'],
+    ['Teléfono', s.phone || PHONE[s.name] || '—'],
+    ['Trainer', s.leadTrainer || (s.added ? '—' : 'Johnny Ramirez M')],
+    ['Código', s.kamukId || '—'],
+    ['Teléfono / Email', s.contact || '—'],
+    ['Proyecto', projectName(s.home)],
+    ['Observaciones', text || '—']
+  ];
+  return '<section class="ficha">'+rows.map(function (r) { return '<div><span>'+esc(r[0])+'</span><b>'+esc(r[1])+'</b></div>'; }).join('')+'</section>'+(at ? '<p class="who">'+esc(obsWhen(at))+'</p>' : '');
+}
+function privateTool(s) {
+  const ed = edits[current];
+  const marking = ed && (ed.fresh || ed.editingId);
+  const text = noteTextOf(s);
+  const sheet = marking
+    ? '<div class="sheet"><div class="sheet-scroll"><h2>KPI del oral · 1 a 5</h2>'+sheetRows(kpis, 5)+'<h2>Observación</h2><div class="obs-box" style="padding:0 16px 16px"><textarea id="eval-note" placeholder="Observación de esta evaluación">'+esc((ed && ed.obs) || text)+'</textarea></div></div><div class="eval-actions"><button type="button" class="edit" id="drop">Descartar</button><button type="button" class="save" id="save">Guardar</button></div></div>'
+    : '<div class="eval-actions"><button type="button" class="edit" id="new">Nueva evaluación</button></div>';
+  return '<div class="who"><div><h1>'+esc(s.name)+'</h1></div></div>'+privateFicha(s)+'<div class="eval-block"><h2>Evaluaciones</h2><div class="lib">'+libraryHtml(s)+'</div>'+sheet+'</div>';
+}
 function personFichaView() {
   const d = personDraft || blankFicha();
   const saved = !!d.fichaSaved;
@@ -3264,6 +3315,12 @@ function render() {
     return;
   }
   const s = students[current];
+  if (privado) {
+    informeOn = false;
+    form.innerHTML = privateTool(s);
+    putHold();
+    return;
+  }
   if (s.out === '2026-07-20') tab = 'eval';
   const ed = edits[current];
   const vals = marked();
@@ -3994,6 +4051,7 @@ function saveDraft() {
       if (pairThursday(students[current].name)) snap.at = nowInWindowAt();
       else if (ed.isFinal && FINAL_DAY[students[current].name]) snap.at = FINAL_DAY[students[current].name] + 'T18:00:00.000Z';
       saved = store(snap);
+      if (privatePerson(students[current])) linkPrivateNote(students[current], snap.obs, snap.at);
     }
   }
   clearSheet();
@@ -4315,7 +4373,7 @@ document.body.addEventListener('click', e => {
   if (e.target.id === 'exec-open') { execOn = true; render(); return; }
   if (e.target.id === 'exec-back') { execOn = false; render(); return; }
   if (e.target.id === 'send-mail' && students[current]) { sendInformeMail(students[current]); return; }
-  if (e.target.id === 'informe') { informeOn = true; openId = null; viewMode = 'eval'; render(); return; }
+  if (e.target.id === 'informe') { if (project === 'privado') return; informeOn = true; openId = null; viewMode = 'eval'; render(); return; }
   if (e.target.id === 'informe-back') { informeOn = false; render(); return; }
   const finalBox = document.getElementById('final-box');
   if (e.target.id === 'final-open') {
@@ -4403,7 +4461,9 @@ document.body.addEventListener('click', e => {
       ? nowInWindowAt()
       : (privatePerson(students[current]) ? new Date().toISOString() : nextObsSlot(name, sentObs[name].map(item => item && item.at).filter(Boolean)));
     sentObs[name].push({ text: text, at: at });
+    if (students[current]) students[current].note = text;
     saveSent();
+    if (students[current] && students[current].added && students[current].fichaSaved) persistFichas();
     edits[current].draft = '';
     saveSheet();
     render();
