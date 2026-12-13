@@ -1643,10 +1643,13 @@ function renderList() {
     if (!inProject(s)) return '';
     if (q && (s.name + s.company).toLowerCase().indexOf(q) < 0) return '';
     if (project === 'privado') {
-      const rows = (library[s.name] || []).filter(function (r) { return r && oralSumOf(r) != null; });
+      const rows = (library[s.name] || []).filter(function (r) { return r && (oralSumOf(r) != null || expoMeanOf(r) != null); });
       rows.sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
       const last = rows[rows.length - 1];
-      const line = last ? oralSumOf(last) + '/25 · ' + when(last.at, true) : 'Sin evaluación';
+      const bits = [];
+      if (last && oralSumOf(last) != null) bits.push(oralSumOf(last) + '/25');
+      if (last && expoMeanOf(last) != null) bits.push('exposición ' + expoMeanOf(last) + '/8');
+      const line = last && bits.length ? bits.join(' · ') + ' · ' + when(last.at, true) : 'Sin evaluación';
       return '<button class="stu' + (i===current?' on':'') + '" data-i="'+i+'"><b>'+esc(s.name)+'</b><em>'+esc(line)+'</em></button>';
     }
     const prom = s.prom || '—';
@@ -1707,6 +1710,13 @@ function oralSumOf(r) {
   if (!r || !r.scores) return null;
   if (!kpis.every(c => { const n = Number(r.scores[c.id]); return n >= 1 && n <= 5; })) return null;
   return kpis.reduce((a, c) => a + Number(r.scores[c.id]), 0);
+}
+function expoMeanOf(r) {
+  if (!r) return null;
+  const scores = r.scores || {};
+  const vals = criteria.map(function (c) { return scores[c.id]; }).filter(function (v) { return v != null && v !== '' && !isNaN(Number(v)); });
+  if (!vals.length) return r.mean != null && r.mean !== '' ? Number(r.mean) : null;
+  return Math.round((vals.reduce(function (a, b) { return a + Number(b); }, 0) / vals.length) * 10) / 10;
 }
 function novRecord(s) {
   const rows = (library[s.name] || []).filter(r => r && r.scores && (r.kind === 'avance' || r.kind === 'guardado' || r.kind === 'reporte'));
@@ -3213,8 +3223,13 @@ function privateTool(s) {
   const ed = edits[current];
   const marking = ed && (ed.fresh || ed.editingId);
   const text = noteTextOf(s);
+  const expoVals = ed ? criteria.map(function (c) { return ed.scores[c.id]; }).filter(function (v) { return v != null; }) : [];
+  const expoMean = expoVals.length ? Math.round((expoVals.reduce(function (a, b) { return a + Number(b); }, 0) / expoVals.length) * 10) / 10 : null;
+  const kpiVals = ed ? kpis.map(function (c) { return ed.scores[c.id]; }).filter(function (v) { return v != null; }) : [];
+  const kpiSum = kpiVals.reduce(function (a, b) { return a + Number(b); }, 0);
+  const result = '<div class="result">'+(expoMean == null ? '' : '<div><b>'+expoMean+'</b><span>Exposición · '+expoVals.length+' de 8 · pesa en esta evaluación</span></div>')+(kpiVals.length === 5 ? '<div><b>'+kpiSum+'</b><span>'+kpiSum+'/25 · KPI del oral</span></div>' : (kpiVals.length ? '<div><b>'+kpiSum+'</b><span>KPI · '+kpiVals.length+' de 5</span></div>' : ''))+'</div>';
   const sheet = marking
-    ? '<div class="sheet"><div class="sheet-scroll"><h2>KPI del oral · 1 a 5</h2>'+sheetRows(kpis, 5)+'<h2>Observación</h2><div class="obs-box" style="padding:0 16px 16px"><textarea id="eval-note" placeholder="Observación de esta evaluación">'+esc((ed && ed.obs) || text)+'</textarea></div></div><div class="eval-actions"><button type="button" class="edit" id="drop">Descartar</button><button type="button" class="save" id="save">Guardar</button></div></div>'
+    ? '<div class="sheet"><div class="sheet-scroll"><h2>Exposición · 1 a 8</h2>'+sheetRows(criteria, 8)+'<h2>KPI del oral · 1 a 5</h2>'+sheetRows(kpis, 5)+'<h2>Observación</h2><div class="obs-box" style="padding:0 16px 16px"><textarea id="eval-note" placeholder="Observación de esta evaluación">'+esc((ed && ed.obs) || text)+'</textarea></div></div>'+result+'<div class="eval-actions"><button type="button" class="edit" id="drop">Descartar</button><button type="button" class="save" id="save">Guardar</button></div></div>'
     : '<div class="eval-actions"><button type="button" class="edit" id="new">Nueva evaluación</button></div>';
   return '<div class="who"><div><h1>'+esc(s.name)+'</h1></div></div>'+privateFicha(s)+'<div class="eval-block"><h2>Evaluaciones</h2><div class="lib">'+libraryHtml(s)+'</div>'+sheet+'</div>';
 }
@@ -3557,8 +3572,11 @@ function libraryHtml(s) {
     const avance = r.kind === 'avance' || r.kind === 'guardado';
     const oral = oralSumOf(r);
     if (r.kind === 'final') return '<button type="button" class="stu'+(r.id===openId?' on':'')+'" data-rep="'+r.id+'"><b>'+esc('Evaluación final · '+when(r.at))+'</b><em>'+esc(oral != null ? 'Cierre · '+oral+' / 25 · '+bandOfOral(oral) : 'Cierre')+'</em></button>';
+    const expo = project === 'privado' ? expoMeanOf(r) : null;
     const title = medicion ? 'Medición · '+when(r.at, true) : oral != null ? (project === 'kamuk' ? 'Medición · 9 nov 2026' : 'Medición · '+when(r.at, true)) : avance ? 'Evaluación · ilustra el avance · '+when(r.at) : (r.prueba ? r.prueba+' · ' : '')+when(r.at);
-    const sub = medicion ? ('Inicio · entra en las notas · '+r.total+' / 25') : oral != null ? ('Dónde está · '+oral+' / 25') : avance ? ((project === 'kamuk' ? 'Ilustra el avance del 9 de noviembre.' : 'Ilustra el avance · '+when(r.at, true)+'.')+(r.mean==null?'':' · '+r.mean+' / 8')) : (r.mean==null?'Sin marcas de 1 a 8':r.mean+' / 8');
+    const sub = project === 'privado' && !medicion
+      ? [oral != null ? oral+' / 25' : '', expo != null ? 'Exposición '+expo+' / 8' : ''].filter(Boolean).join(' · ') || 'Sin marcas'
+      : medicion ? ('Inicio · entra en las notas · '+r.total+' / 25') : oral != null ? ('Dónde está · '+oral+' / 25') : avance ? ((project === 'kamuk' ? 'Ilustra el avance del 9 de noviembre.' : 'Ilustra el avance · '+when(r.at, true)+'.')+(r.mean==null?'':' · '+r.mean+' / 8')) : (r.mean==null?'Sin marcas de 1 a 8':r.mean+' / 8');
     return '<button type="button" class="stu'+(r.id===openId?' on':'')+'" data-rep="'+r.id+'"><b>'+esc(title)+'</b><em>'+esc(sub)+'</em></button>';
   }).join('');
 }
