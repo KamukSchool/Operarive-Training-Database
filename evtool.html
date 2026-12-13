@@ -86,10 +86,17 @@
   .stu {
     width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line);
     background: #fff; padding: 10px 12px; cursor: pointer;
+    display: flex; align-items: center; gap: 10px;
   }
-  .stu.on { background: var(--wash); box-shadow: inset 3px 0 0 var(--blue); }
+  .stu.on { background: #F3ECFF; box-shadow: inset 4px 0 0 #F97316; }
   .stu b { display: block; font-size: 14px; }
-  .stu em { font-style: normal; color: var(--muted); font-size: 12px; }
+  .stu .stu-name { flex: 1; min-width: 0; }
+  .stu .stu-name small { display: block; margin-top: 2px; color: #8A8496; font-size: 12px; font-weight: 500; }
+  .chip { flex: none; border-radius: 999px; padding: 3px 8px; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .chip.g { background: #E8F8EE; color: #15803D; }
+  .chip.y { background: #FFF6E5; color: #B45309; }
+  .chip.r { background: #FDECEC; color: #B91C1C; }
+  .chip.n { background: #F3F1F6; color: #8A8496; }
   .form { padding: 18px 22px 28px; }
   .who { display: flex; justify-content: space-between; gap: 16px; align-items: flex-end; margin-bottom: 14px; }
   .who h1 { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -.02em; }
@@ -357,7 +364,7 @@
   .brand img { height:34px; width:auto; display:block; }
   .brand .mark { color: var(--blue-d); font-size:15px; letter-spacing:.06em; font-weight:800; padding-left:12px; border-left:1px solid var(--line); }
   .stat b { background: var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  .stu.on { background: var(--wash); box-shadow: inset 3px 0 0 var(--orange); }
+  .stu.on { background: #F3ECFF; box-shadow: inset 4px 0 0 #F97316; }
   .stu:hover { background:#FAF7FE; }
   .pip.on, .tabs button.on, .win button.on, .edit.on, .save.on, .prueba button.on { background: var(--blue); border-color: var(--blue); color:#fff; }
   .gen { background: var(--grad); color:#fff; }
@@ -499,6 +506,43 @@
   .c-b1 { background: #E4D4FF; color: #5B0FA8; }
   .c-b2 { background: var(--grad); color: #fff; }
   .c-b2p { background: linear-gradient(90deg,#C2410C,#F59E0B); color: #fff; }
+  .skin-sec { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #7C3AED; margin: 18px 0 8px; }
+  .skin-kpi { background: #fff; border: 1px solid #E6E0EE; border-radius: 16px; margin: 0 0 8px; overflow: hidden; }
+  .srow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; }
+  .snum { width: 44px; height: 44px; flex: none; border-radius: 12px; border: 1px solid #E3D3F8; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; color: #7C3AED; background: #fff; }
+  .snum.empty { color: #C8C2D4; border-color: #E6E0EE; background: #FAF9FC; }
+  .snum.low { color: #F97316; border-color: #F97316; }
+  .smeta { flex: 1; min-width: 0; }
+  .smeta h3 { margin: 0; font-size: 15px; }
+  .smeta p { margin: 2px 0 0; color: #8A8496; font-size: 12px; line-height: 1.35; }
+  .sval { max-width: 34%; color: #3F3A4A; font-size: 13px; line-height: 1.35; text-align: right; }
+  .skin-kpi.open .sval { display: none; }
+  .schev { color: #8A8496; flex: none; }
+  .skin-kpi.open .schev { transform: rotate(180deg); }
+  .slvw { display: none; padding: 0 14px 14px; }
+  .skin-kpi.open .slvw { display: block; }
+  .sclock { margin: 0 0 8px; color: #8A8496; font-size: 12px; line-height: 1.4; }
+  .slv { display: flex; gap: 6px; }
+  .skin-lv { flex: 1; min-width: 0; border: 1px solid #E6E0EE; border-radius: 12px; background: #fff; padding: 8px 4px; cursor: pointer; text-align: center; font: inherit; }
+  .skin-lv span { display: block; font-size: 16px; font-weight: 800; color: #1a1a1a; }
+  .skin-lv small { display: block; margin-top: 2px; font-size: 11px; line-height: 1.2; color: #6B6575; }
+  .skin-lv.on { background: linear-gradient(180deg,#7C3AED,#D946EF); border-color: transparent; }
+  .skin-lv.on span, .skin-lv.on small { color: #fff; }
+  .skin-lv.hot { background: #FFF4EA; border-color: #F97316; }
+  .skin-lv.hot span, .skin-lv.hot small { color: #F97316; }
+  .sdesc { margin-top: 10px; border-radius: 12px; background: #F6F3FB; padding: 10px 12px; font-size: 13px; line-height: 1.4; }
+  .sdesc small { display: block; margin-bottom: 2px; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: #8A8496; font-weight: 700; }
+  .sdesc.pv { background: #FFF4EA; }
+  .sdesc.pv small { color: #F97316; }
+  .scorebar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 22px; margin: 18px -22px -28px; padding: 12px 22px; background: #fff; border-top: 1px solid #E6E0EE; box-shadow: 0 -8px 24px rgba(80,40,120,.06); }
+  .scorebar .big { font-size: 28px; font-weight: 800; line-height: 1; background: linear-gradient(90deg,#7C3AED,#D946EF,#F97316); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .scorebar small { color: #8A8496; font-size: 12px; }
+  .scorebar .sbar { flex: 1; min-width: 120px; }
+  .scorebar .sbar > span { display: block; margin-bottom: 6px; font-size: 12px; color: #6B6575; }
+  .scorebar .t { height: 8px; background: #F1ECF8; border-radius: 99px; overflow: hidden; }
+  .scorebar .t div { height: 100%; border-radius: 99px; background: linear-gradient(90deg,#7C3AED,#D946EF,#F97316); }
+  .scorebar .sacts { display: flex; gap: 8px; flex: none; }
+  .scorebar .gen { background: linear-gradient(90deg,#7C3AED,#D946EF,#F97316); color: #fff; padding: 12px 18px; font-weight: 800; }
 </style>
 </head>
 <body>
@@ -1451,6 +1495,7 @@ let signedIn = true;
 let project = '';
 let tab = '';
 let openId = null;
+let skinOpen = 'pron';
 let viewMode = 'eval';
 let glossQ = '';
 let savedMark = false;
@@ -1689,27 +1734,27 @@ function inProject(s) {
   if (project === 'kamuk') return s.home !== 'privado' && s.home !== 'muni';
   return false;
 }
+function listMark(s) {
+  const rows = ((project === 'privado' || s.home === 'privado') ? privateLib(s) : (library[s.name] || [])).filter(function (r) {
+    return r && r.scores && pesoOf(r.scores).pct != null;
+  });
+  rows.sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
+  const last = rows[rows.length - 1];
+  if (last) return { pct: pesoOf(last.scores).pct, sub: when(last.at, true) };
+  const close = Number(s.close);
+  if (!isNaN(close) && close > 0) return { pct: Math.round(close / 25 * 1000) / 10, sub: s.company || '' };
+  return { pct: null, sub: 'Sin evaluación' };
+}
 function renderList() {
   applySavedScores();
   const q = document.getElementById('q').value.trim().toLowerCase();
   list.innerHTML = students.map((s, i) => {
     if (!inProject(s)) return '';
     if (q && (s.name + s.company).toLowerCase().indexOf(q) < 0) return '';
-    if (project === 'privado') {
-      const rows = privateLib(s).filter(function (r) { return r && (oralSumOf(r) != null || expoMeanOf(r) != null); });
-      rows.sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
-      const last = rows[rows.length - 1];
-      const bits = [];
-      if (last && oralSumOf(last) != null) bits.push(oralSumOf(last) + '/25');
-      if (last && expoMeanOf(last) != null) bits.push('exposición ' + expoMeanOf(last) + '/8');
-      const peso = last ? pesoOf(last.scores) : null;
-      if (peso && peso.pct != null) bits.push('peso ' + peso.pct + '%');
-      const line = last && bits.length ? bits.join(' · ') + ' · ' + when(last.at, true) : 'Sin evaluación';
-      return '<button class="stu' + (i===current?' on':'') + '" data-i="'+i+'"><b>'+esc(s.name)+'</b><em>'+esc(line)+'</em></button>';
-    }
-    const prom = s.prom || '—';
-    const oral = s.start == null ? '—' : (s.start+(s.close!=null && s.close!==s.start?' → '+s.close:'')+'/25');
-    return '<button class="stu' + (i===current?' on':'') + '" data-i="'+i+'"><b>'+esc(s.name)+'</b><em>'+esc(s.company)+' · '+oral+' · '+prom+'</em></button>';
+    const mark = listMark(s);
+    const cls = mark.pct == null ? 'n' : mark.pct >= 75 ? 'g' : mark.pct >= 60 ? 'y' : 'r';
+    const label = mark.pct == null ? '—' : (Math.round(mark.pct * 10) / 10).toFixed(1) + '%';
+    return '<button class="stu'+(i===current?' on':'')+'" data-i="'+i+'"><span class="stu-name"><b>'+esc(s.name)+'</b><small>'+esc(mark.sub)+'</small></span><span class="chip '+cls+'">'+label+'</span></button>';
   }).join('');
 }
 function pips(id, value, max) {
@@ -2006,6 +2051,109 @@ function sheetCascade(list, max) {
     const clock = c.clock ? '<p class="clock">'+esc(c.clock)+'</p>' : '';
     return '<div class="row"><div class="lab"><b>'+esc(c.name)+'</b><span>'+esc(c.about)+'</span>'+clock+'</div><div class="cas-list">'+buttons+'</div></div>';
   }).join('');
+}
+const SKIN_WORD = {
+  pron: ['Se congela','Traduce','Idea clara','Palabras clave','Sin repetir','Frase clara','Mensaje','Natural'],
+  ent: ['Se congela','Plana','Dónde sube','El cierre','Sube, baja','El sentido','La atención','Melodía'],
+  seg: ['Se congela','Se detiene','Pausa larga','Retoma','Con calma','Convencido','El hilo','Presencia'],
+  del: ['Se congela','Recita','Abrir y cerrar','Frase completa','La pausa','Apertura','Misma idea','El cierre'],
+  pal: ['Se congela','El orden','Elegir','Una palabra','Cambia','La justa','Preciso','El argumento'],
+  link: ['Se congela','Sin conector','Conectores','Palabra simple','And, but','Un conector','Varía','Ordenan'],
+  ideas: ['Se congela','Una palabra','Sin solidez','Una idea','Un ejemplo','Crece','Con detalle','Resultado'],
+  arg: ['Se congela','Una opinión','No sostiene','Una razón','Por qué','Juntas','Una salida','Cierra'],
+  sce: ['Se congela','Palabras sueltas','Una parte','La situación','Quién pide','En juego','El momento','Completa'],
+  rsp: ['Se cae','Traduce','Arranca tarde','Hay pausa','Pausa corta','En inglés','Casi encima','Encima'],
+  imp: ['Se congela','Frase ensayada','Otra salida','Una frase','Una salida','Cambia plan','Recupera','Sigue clara'],
+  ep: ['Se congela','Primera palabra','Aproximada','Se entiende','Cambia','Bajo presión','Precisión','El momento'],
+  ig: ['Una idea','Idea simple','Ideas básicas','Desarrolladas','Con ejemplos'],
+  st: ['Desconectadas','Orden débil','Funcional','Organizada','Conectores'],
+  ra: ['Congelado','Mínima','Con ayuda','Se adapta','De inmediato'],
+  ps: ['Sin solución','Muy limitada','Funcional','Explicada','Justifica'],
+  r: ['Silencios','Con dificultad','Funcional','Con rapidez','De inmediato']
+};
+function skinWord(c, n) {
+  const row = SKIN_WORD[c.id];
+  if (row && row[n - 1]) return row[n - 1];
+  return String(levelText(c, n) || '').split(/\s+/).slice(0, 2).join(' ');
+}
+function skinGroup(title, list, max) {
+  const ed = edits[current];
+  const cards = list.map(function (c) {
+    const value = ed.scores[c.id];
+    const open = skinOpen === c.id;
+    const numCls = value == null || value === '' ? ' empty' : (Number(value) === 1 ? ' low' : '');
+    let words = '';
+    for (let n = 1; n <= max; n++) {
+      words += '<button type="button" class="skin-lv'+(Number(value)===n?' on':'')+'" data-id="'+c.id+'" data-n="'+n+'"><span>'+n+'</span><small>'+esc(skinWord(c, n))+'</small></button>';
+    }
+    const chosen = value != null && value !== ''
+      ? '<small>Nivel elegido · '+value+'</small>'+esc(levelText(c, value))
+      : '<small>Pasa el mouse sobre un nivel para ver qué significa</small>';
+    const side = !open && value != null && value !== '' ? '<div class="sval">'+esc(levelText(c, value))+'</div>' : '';
+    const clock = c.clock ? '<p class="sclock">'+esc(c.clock)+'</p>' : '';
+    return '<article class="skin-kpi'+(open?' open':'')+'"><div class="srow" data-skin="'+c.id+'"><div class="snum'+numCls+'">'+(value==null||value===''?'–':value)+'</div><div class="smeta"><h3>'+esc(c.name)+'</h3><p>'+esc(c.about)+'</p></div>'+side+'<span class="schev">▾</span></div><div class="slvw">'+clock+'<div class="slv">'+words+'</div><div class="sdesc">'+chosen+'</div></div></article>';
+  }).join('');
+  return '<h2 class="skin-sec">'+esc(title)+'</h2>'+cards;
+}
+function skinBar(lists, saveLabel) {
+  const ed = edits[current];
+  const live = pesoOf(ed.scores || {});
+  const flat = [];
+  lists.forEach(function (L) { L.forEach(function (c) { flat.push(c); }); });
+  const marked = flat.filter(function (c) {
+    const n = ed.scores[c.id];
+    return n != null && n !== '';
+  }).length;
+  const expoVals = criteria.map(function (c) { return ed.scores[c.id]; }).filter(function (v) { return v != null && v !== ''; });
+  const expoMean = expoMeanOf({ scores: ed.scores });
+  const pct = live.pct == null ? '—' : live.pct + '%';
+  const pesoSub = flat.length === live.need ? ('Peso · '+live.have+' de '+live.need+' líneas') : 'Peso';
+  const width = flat.length ? (marked / flat.length * 100) : 0;
+  return '<div class="scorebar"><div><div class="big">'+(expoMean==null?'—':expoMean)+'</div><small>Exposición · '+expoVals.length+' de 8</small></div><div><div class="big">'+pct+'</div><small>'+pesoSub+'</small></div><div class="sbar"><span>'+marked+' de '+flat.length+' líneas evaluadas</span><div class="t"><div style="width:'+width+'%"></div></div></div><div class="sacts"><button type="button" class="edit" id="drop">Descartar</button><button type="button" class="gen" id="save">'+esc(saveLabel)+'</button></div></div>';
+}
+function paintSkin(btn, hot) {
+  const box = btn.closest('.skin-kpi');
+  if (!box || !edits[current]) return;
+  const id = btn.dataset.id;
+  const n = Number(btn.dataset.n);
+  const chosen = edits[current].scores[id];
+  const preview = hot && n !== Number(chosen);
+  box.querySelectorAll('.skin-lv').forEach(function (x) { x.classList.toggle('hot', preview && x === btn); });
+  const desc = box.querySelector('.sdesc');
+  const c = criteria.concat(WORK, kpis).find(function (item) { return item.id === id; });
+  if (!desc || !c) return;
+  if (preview) {
+    desc.className = 'sdesc pv';
+    desc.innerHTML = '<small>Vista previa · nivel '+n+'</small>'+esc(levelText(c, n));
+  } else if (chosen != null && chosen !== '') {
+    desc.className = 'sdesc';
+    desc.innerHTML = '<small>Nivel elegido · '+chosen+'</small>'+esc(levelText(c, Number(chosen)));
+  } else {
+    desc.className = 'sdesc';
+    desc.innerHTML = '<small>Pasa el mouse sobre un nivel para ver qué significa</small>';
+  }
+}
+function bindSkin() {
+  document.querySelectorAll('.slv').forEach(function (row) {
+    row.onmouseover = function (e) {
+      const b = e.target.closest && e.target.closest('.skin-lv');
+      if (!b || !row.contains(b)) return;
+      paintSkin(b, true);
+    };
+    row.onmouseleave = function () {
+      const chosen = row.querySelector('.skin-lv.on');
+      if (chosen) paintSkin(chosen, false);
+      else {
+        const box = row.closest('.skin-kpi');
+        const desc = box && box.querySelector('.sdesc');
+        row.querySelectorAll('.skin-lv').forEach(function (x) { x.classList.remove('hot'); });
+        if (desc) {
+          desc.className = 'sdesc';
+          desc.innerHTML = '<small>Pasa el mouse sobre un nivel para ver qué significa</small>';
+        }
+      }
+    };
+  });
 }
 function bindFiles() {
   const ed = edits[current];
@@ -2427,7 +2575,7 @@ function analisisDe(s) {
 }
 function informeView(s) {
   const kamukReport = project === 'kamuk';
-  const evals = (library[s.name] || []).slice().sort((a, b) => new Date(a.at) - new Date(b.at));
+  const evals = ((project === 'privado' || (s && s.home === 'privado')) ? privateLib(s) : (library[s.name] || [])).slice().sort((a, b) => new Date(a.at) - new Date(b.at));
   const firstEv = evals[0] || null;
   const lastEv = evals.length ? evals[evals.length - 1] : null;
   const first = s.name.split(' ')[0];
@@ -2507,16 +2655,20 @@ function informeView(s) {
   const nowWhen = kamukReport ? (s.out === '2026-07-20' ? '20 de julio' : closeLong(s)) : (lastEv ? when(lastEv.at, true) : '—');
   const fromLong = kamukReport ? 'Lunes 20 de julio de 2026 · test de entrada' : (firstEv ? when(firstEv.at)+' · evaluación' : '—');
   const nowLong = kamukReport ? 'Lunes 9 de noviembre de 2026' : (lastEv ? when(lastEv.at) : '—');
-  const lead = kamukReport ? movimiento(shown) : (start === close ? primerNombre(s.name)+' tiene '+close+' de 25, '+bandOfReport(close)+'.' : movimiento(shown));
+  const lead = movimiento(shown);
   const nine = kamukReport ? (closeFive ? closeSum : novScore) : close;
   const nineBand = kamukReport ? bandOfReport(nine) : bandNow;
   const showNov = !(kamukReport && s.out === '2026-07-20');
-  const finRec = kamukReport && s.out !== '2026-07-20' ? finalRecord(s) : null;
+  const finRec = kamukReport ? (s.out === '2026-07-20' ? null : finalRecord(s)) : ((evals.filter(function (r) { return r && r.kind === 'final' && oralSumOf(r) != null; }).pop()) || null);
   const finFive = finRec ? kpis.map(c => [c.name, Number(finRec.scores[c.id])]) : null;
   const finTotal = finFive ? finFive.reduce((a, x) => a + Number(x[1]), 0) : null;
   const finBlock = finFive
     ? '<h2>'+closeLong(s)+'</h2><p class="who">Evaluación final</p><div class="score"><b>'+finTotal+'</b><span>de 25<br>'+bandOfReport(finTotal)+'</span></div>'+bars(finFive, (n, v) => ahoraSay(n, v))+'<div class="sum">'+finFive.map(x => x[1]).join(' + ')+' = '+finTotal+'</div>'
     : '';
+  const originBlock = (!kamukReport && fromFive)
+    ? '<h2>De dónde viene</h2><p class="who">'+esc(fromLong)+'</p><div class="score"><b>'+start+'</b><span>de 25<br>'+bandOfReport(start)+'</span></div><p>Entró con '+start+' de 25.'+(iniNote ? ' '+esc(iniNote) : '')+'</p>'+startBlock+(iniNote ? '<div class="note"><b>Nota de inicio</b>'+esc(iniNote)+'</div>' : '')
+    : '';
+  const extraCards = kamukReport ? '' : evals.filter(function (r) { return r && r !== firstEv && r !== lastEv && r.kind !== 'final'; }).map(function (r) { return '<div class="sheet">'+savedEvalMarkup(r)+'</div>'; }).join('');
   const savedOral = !kamukReport && lastEv ? oralSumOf(lastEv) : null;
   const novHtml = !kamukReport
     ? (savedOral == null ? '' : '<h2>'+esc(when(lastEv.at, true))+'</h2><p class="who">'+esc(when(lastEv.at))+'</p><div class="score"><b>'+savedOral+'</b><span>de 25<br>'+bandOfReport(savedOral)+'</span></div><p>'+subida+'</p>'+closeBlock+(finNote ? '<div class="note close"><b>Nota de cierre</b>'+esc(finNote)+'</div>' : ''))
@@ -2543,15 +2695,16 @@ function informeView(s) {
     '<p class="who">'+esc(placeLine)+'</p>'+
     '<p class="lead">'+esc(lead)+'</p>'+
     '<section class="hero"><div class="hc"><span>De dónde viene</span><b>'+bandOfReport(start)+'</b><small>'+start+' de 25 · '+fromWhen+'</small></div><div class="hc"><span>Dónde está</span><b>'+bandNow+'</b><small>'+close+' de 25 · '+nowWhen+'</small></div><div class="hc next"><span>Para dónde va</span><b>'+goBand+'</b><small>'+((goBand === 'C1' || bandOfReport(toward) !== goBand) ? 'El siguiente paso' : (atTop ? close : toward)+' de 25 · proyección')+'</small></div></section>'+
-    '<h2>Análisis</h2><p>'+esc(kamukReport ? analisisDe(shown) : primerNombre(s.name)+' queda en '+close+' de 25, '+bandOfReport(close)+', con la evaluación del '+(lastEv ? when(lastEv.at, true) : '—')+'.')+'</p>'+
+    '<h2>Análisis</h2><p>'+esc(analisisDe(shown))+'</p>'+
     '<h2>Qué significa</h2><p>'+esc(bandaSignifica(shown))+'</p>'+
     '<div class="scale">'+bandCards+'</div>'+
     '<h2>Cuadro de referencia</h2>'+referenceChart(first, bandNow, goBand, true, bandOfReport(start))+
-    (kamukReport ? '<h2>De dónde viene</h2><p class="who">'+fromLong+'</p><div class="score"><b>'+start+'</b><span>de 25<br>'+bandOfReport(start)+'</span></div>'+(iniNote ? '<p>Entró con '+start+' de 25. '+esc(iniNote)+'</p>' : '<p>Entró con '+start+' de 25.</p>')+startBlock+(iniNote ? '<div class="note"><b>Nota de inicio</b>'+esc(iniNote)+'</div>' : '') : '')+
+    (kamukReport ? '<h2>De dónde viene</h2><p class="who">'+fromLong+'</p><div class="score"><b>'+start+'</b><span>de 25<br>'+bandOfReport(start)+'</span></div>'+(iniNote ? '<p>Entró con '+start+' de 25. '+esc(iniNote)+'</p>' : '<p>Entró con '+start+' de 25.</p>')+startBlock+(iniNote ? '<div class="note"><b>Nota de inicio</b>'+esc(iniNote)+'</div>' : '') : originBlock)+
     novHtml+
     finBlock+
     savedEvalCards(s)+
-    (kamukReport ? '<h2>Los cuatro meses</h2>'+timeline : (evals.length ? timeline : ''))+
+    extraCards+
+    (kamukReport ? '<h2>Los cuatro meses</h2>'+timeline : (evals.length ? '<h2>'+esc(!lastEv || lastEv === firstEv ? (firstEv ? when(firstEv.at, true) : '') : when(firstEv.at, true)+' al '+when(lastEv.at, true))+'</h2>'+timeline : ''))+
     '<h2>Otra nota, otra escala</h2><div class="other">El promedio de sus materias en el curso es <b>'+(s.prom || '—')+'</b>. Esa cifra no es el '+close+'. El '+close+' de 25 es solo el inglés hablado de esta prueba.</div>'+
     vidHtml+
     '<p>'+esc(queSignifica(shown))+'</p>'+
@@ -2891,6 +3044,7 @@ function takeHold() {
   hold = { gen: placeGen, reset: enteredSomeoneElse, saved: enteredSomeoneElse ? null : placeMemory[next] };
 }
 function putHold() {
+  bindSkin();
   if (!hold) return;
   const saved = hold.saved;
   const reset = hold.reset;
@@ -3393,21 +3547,13 @@ function privateTool(s) {
   const ed = edits[current];
   const marking = ed && (ed.fresh || ed.editingId);
   const text = noteTextOf(s);
-  const live = ed ? pesoOf(ed.scores) : { pct: null, have: 0, need: 0 };
-  const expoVals = ed ? criteria.map(function (c) { return ed.scores[c.id]; }).filter(function (v) { return v != null; }) : [];
-  const expoMean = expoVals.length ? Math.round((expoVals.reduce(function (a, b) { return a + Number(b); }, 0) / expoVals.length) * 10) / 10 : null;
-  const workVals = ed ? WORK.map(function (c) { return ed.scores[c.id]; }).filter(function (v) { return v != null; }) : [];
-  const workMean = workVals.length ? Math.round((workVals.reduce(function (a, b) { return a + Number(b); }, 0) / workVals.length) * 10) / 10 : null;
-  const kpiVals = ed ? kpis.map(function (c) { return ed.scores[c.id]; }).filter(function (v) { return v != null; }) : [];
-  const kpiSum = kpiVals.reduce(function (a, b) { return a + Number(b); }, 0);
-  const result = '<div class="result">'+(expoMean == null ? '' : '<div><b>'+expoMean+'</b><span>Exposición · '+expoVals.length+' de 8</span></div>')+(workMean == null ? '' : '<div><b>'+workMean+'</b><span>Operativo · '+workVals.length+' de 4</span></div>')+(kpiVals.length === 5 ? '<div><b>'+kpiSum+'</b><span>'+kpiSum+'/25 · KPI del oral</span></div>' : (kpiVals.length ? '<div><b>'+kpiSum+'</b><span>KPI · '+kpiVals.length+' de 5</span></div>' : ''))+(live.pct == null ? '' : '<div><b>'+live.pct+'%</b><span>Peso · '+live.have+' de '+live.need+' líneas</span></div>')+'</div>';
   const sheet = marking
-    ? '<div class="sheet"><div class="sheet-scroll"><h2>Exposición · 1 a 8</h2>'+sheetCascade(criteria, 8)+'<h2>Operativo · 1 a 8</h2>'+sheetCascade(WORK, 8)+'<h2>KPI del oral · 1 a 5</h2>'+sheetCascade(kpis, 5)+'<h2>Observación</h2><div class="obs-box" style="padding:0 16px 16px"><textarea id="eval-note" placeholder="Observación de esta evaluación">'+esc((ed && ed.obs) || text)+'</textarea></div></div>'+result+'<p class="sheet-note">La frase está a la vista. Se marca la que se oyó. El peso es el promedio de las líneas marcadas, cada una en su escala.</p><div class="eval-actions"><button type="button" class="edit" id="drop">Descartar</button><button type="button" class="save" id="save">Guardar</button></div></div>'
+    ? '<div class="skin-sheet">'+skinGroup('Exposición · 1 a 8', criteria, 8)+skinGroup('Operativo · 1 a 8', WORK, 8)+skinGroup('KPI del oral · 1 a 5', kpis, 5)+'<h2 class="skin-sec">Observación</h2><div class="obs-box" style="padding:0 0 16px"><textarea id="eval-note" placeholder="Observación de esta evaluación">'+esc((ed && ed.obs) || text)+'</textarea></div>'+skinBar([criteria, WORK, kpis], 'Guardar medición')+'</div>'
     : '<div class="eval-actions"><button type="button" class="edit" id="new">Nueva evaluación</button></div>';
   return '<div class="who"><div><h1>'+esc(s.name)+'</h1></div><div class="tools"><button type="button" class="gen" id="informe">Generar reporte</button></div></div>'+privateFicha(s)+'<div class="eval-block"><h2>Evaluaciones</h2><div class="lib">'+libraryHtml(s)+'</div>'+sheet+'</div>';
 }
 function privateReportView(s) {
-  return '<article class="informe"><div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Informe</span><div class="share"><button type="button" class="edit" id="informe-back">Volver a la ficha</button></div></div>'+privateBrief(s)+'</article>';
+  return informeView(s);
 }
 function personFichaView() {
   const d = personDraft || blankFicha();
@@ -3509,7 +3655,8 @@ function render() {
   if (privado) {
     tab = 'eval';
     viewMode = 'eval';
-    form.innerHTML = informeOn ? privateReportView(s) : privateTool(s);
+    const openedPriv = privateLib(s).find(function (r) { return r && r.id === openId; });
+    form.innerHTML = openedPriv ? reportView(s, openedPriv) : (informeOn ? informeView(s) : privateTool(s));
     putHold();
     return;
   }
@@ -3529,14 +3676,12 @@ function render() {
   const marking = ed.fresh || ed.editingId;
   const finalRep = mine().find(r => r.kind === 'final');
   const wins = '<div class="win"><button type="button" data-win="eval"'+(viewMode==='eval'?' class="on"':'')+'>Evaluación</button><button type="button" data-win="glos"'+(viewMode==='glos'?' class="on"':'')+'>Criterios de evaluación</button><button type="button" data-win="comp"'+(viewMode==='comp'?' class="on"':'')+'>Competencias</button></div>';
-  const actions = marking
-    ? '<button type="button" class="edit" id="drop">Descartar</button><button type="button" class="save'+(savedMark?' on':'')+'" id="save">'+(savedMark?'Evaluación guardada':ed.isFinal?'Guardar evaluación final':'Guardar evaluación')+'</button>'
-    : '';
+  const actions = '';
   const pruebaBar = '<div class="prueba">'+PRUEBAS.map(name => '<button type="button" data-prueba="'+esc(name)+'"'+(ed.prueba===name?' class="on"':'')+'>'+esc(name)+'</button>').join('')+'</div>'+(needPrueba && !ed.prueba ? '<p class="mean wait" style="padding:0 16px">Elige la prueba.</p>' : '');
   const camOn = peopleTracksOk(peopleCam);
   const camBlock = '<h2>Cámara y micrófono</h2><video id="people-cam" autoplay playsinline muted></video><p class="who" id="people-cam-note">'+(peopleRec && peopleRec.state==='recording' ? 'Grabando con cámara y micrófono.' : (camOn ? 'Cámara y micrófono activos.' : 'Conecta la cámara y el micrófono. Los dos tienen que estar activos.'))+'</p><button type="button" class="gen" id="people-rec">'+(peopleRec && peopleRec.state==='recording' ? 'Detener' : 'Grabar')+'</button>'+(needCam && !camOn ? '<p class="mean wait" id="need-cam">Para guardar esta evaluación conecta la cámara y el micrófono.</p>' : '');
   const sheet = marking
-    ? '<div class="sheet"><div class="sheet-scroll">'+(ed.isFinal ? '<p class="final-flag">Evaluación final de '+esc(s.name)+'</p>' : '')+pruebaBar+'<h2>Exposición · 1 a 8</h2>'+rows+'<h2>KPI del oral · 1 a 5</h2>'+kpiRows+kpiNote+'<h2>Comentario</h2><div class="obs-box" style="padding:0 16px 16px"><textarea id="eval-note" placeholder="Comentario de esta evaluación">'+esc(ed.obs || '')+'</textarea></div></div><div class="result">'+(mean==null ? '' : '<div><b>'+mean+'</b><span>Exposición · '+vals.length+' de 8 · cuenta en los KPI</span></div>')+kpiBox+'</div><p class="sheet-note">Exposición y KPI van separados. El score y la explicación salen de los números que marcas. El comentario queda en esta evaluación.</p></div>'
+    ? '<div class="skin-sheet">'+(ed.isFinal ? '<p class="final-flag">Evaluación final de '+esc(s.name)+'</p>' : '')+pruebaBar+skinGroup('Exposición · 1 a 8', criteria, 8)+skinGroup('KPI del oral · 1 a 5', kpis, 5)+kpiNote+'<h2 class="skin-sec">Comentario</h2><div class="obs-box" style="padding:0 0 16px"><textarea id="eval-note" placeholder="Comentario de esta evaluación">'+esc(ed.obs || '')+'</textarea></div>'+skinBar([criteria, kpis], savedMark ? 'Evaluación guardada' : (ed.isFinal ? 'Guardar evaluación final' : 'Guardar medición'))+'</div>'
     : finalView(s);
   form.innerHTML = opened
     ? reportView(s, opened)
@@ -3749,12 +3894,8 @@ function libraryHtml(s) {
     const avance = r.kind === 'avance' || r.kind === 'guardado';
     const oral = oralSumOf(r);
     if (r.kind === 'final') return '<button type="button" class="stu'+(r.id===openId?' on':'')+'" data-rep="'+r.id+'"><b>'+esc('Evaluación final · '+when(r.at))+'</b><em>'+esc(oral != null ? 'Cierre · '+oral+' / 25 · '+bandOfOral(oral) : 'Cierre')+'</em></button>';
-    const expo = project === 'privado' ? expoMeanOf(r) : null;
-    const peso = project === 'privado' ? pesoOf(r.scores) : null;
     const title = medicion ? 'Medición · '+when(r.at, true) : oral != null ? (project === 'kamuk' ? 'Medición · 9 nov 2026' : 'Medición · '+when(r.at, true)) : avance ? 'Evaluación · ilustra el avance · '+when(r.at) : (r.prueba ? r.prueba+' · ' : '')+when(r.at);
-    const sub = project === 'privado' && !medicion
-      ? [oral != null ? oral+' / 25' : '', expo != null ? 'Exposición '+expo+' / 8' : '', peso && peso.pct != null ? 'Peso '+peso.pct+'%' : ''].filter(Boolean).join(' · ') || 'Sin marcas'
-      : medicion ? ('Inicio · entra en las notas · '+r.total+' / 25') : oral != null ? ('Dónde está · '+oral+' / 25') : avance ? ((project === 'kamuk' ? 'Ilustra el avance del 9 de noviembre.' : 'Ilustra el avance · '+when(r.at, true)+'.')+(r.mean==null?'':' · '+r.mean+' / 8')) : (r.mean==null?'Sin marcas de 1 a 8':r.mean+' / 8');
+    const sub = medicion ? ('Inicio · entra en las notas · '+r.total+' / 25') : oral != null ? ('Dónde está · '+oral+' / 25') : avance ? ((project === 'kamuk' ? 'Ilustra el avance del 9 de noviembre.' : 'Ilustra el avance · '+when(r.at, true)+'.')+(r.mean==null?'':' · '+r.mean+' / 8')) : (r.mean==null?'Sin marcas de 1 a 8':r.mean+' / 8');
     return '<button type="button" class="stu'+(r.id===openId?' on':'')+'" data-rep="'+r.id+'"><b>'+esc(title)+'</b><em>'+esc(sub)+'</em></button>';
   }).join('');
 }
@@ -3860,7 +4001,7 @@ function inicioAhora(s, opts) {
   const j = journey(s, opts && opts.from);
   const go = destinationBand(j.now, j.toward);
   const letter = go === 'C1' || bandOfReport(j.toward) !== go;
-  const pace = project === 'kamuk' ? 'Para dónde va' : (j.now >= 24 ? 'C1' : (j.toward !== Math.min(25, j.now + (j.gain > 0 ? j.gain : 1)) ? 'Proyección' : (j.gain < 0 ? 'Siguiente' : 'Al mismo ritmo')));
+  const pace = 'Para dónde va';
   const pts = [{ label: 'De dónde viene', value: j.start }, { label: 'Dónde está', value: j.now }, { label: pace, value: j.toward }];
   const W = 720, H = 300, L = 72, R = 72, T = 42, B = 58;
   const iw = W - L - R, ih = H - T - B;
@@ -4075,23 +4216,32 @@ function reportView(s, r) {
   const avance = r.kind === 'avance' || r.kind === 'guardado';
   const oral = oralSumOf(r);
   const from = r.startScore != null && r.startScore !== '' ? r.startScore : s.start;
-  const subject = project === 'kamuk' ? s : Object.assign({}, s, { start: oral != null ? oral : s.start, close: oral != null ? oral : s.close });
-  const j = journey(subject, project === 'kamuk' ? from : (oral != null ? oral : from));
+  let subject = s;
+  let journeyFrom = from;
+  if (project !== 'kamuk') {
+    const rows = ((s.home === 'privado' || project === 'privado') ? privateLib(s) : (library[s.name] || [])).filter(function (row) { return oralSumOf(row) != null; }).sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
+    const firstOral = rows.length ? oralSumOf(rows[0]) : null;
+    const nowOral = oral != null ? oral : (s.close != null ? Number(s.close) : firstOral);
+    const startOral = firstOral != null ? firstOral : nowOral;
+    journeyFrom = startOral;
+    subject = Object.assign({}, s, { start: startOral, close: nowOral });
+  }
+  const j = journey(subject, project === 'kamuk' ? from : journeyFrom);
   const stamp = project === 'kamuk' ? '9 de noviembre' : when(r.at);
   const head = r.kind === 'final'
-    ? 'Evaluación final · '+(oral != null ? oral+'/25 · '+(project === 'kamuk' ? bandOfReport(oral) : bandOfOral(oral))+' · ' : '')+when(r.at)
+    ? 'Evaluación final · '+(oral != null ? oral+'/25 · '+bandOfReport(oral)+' · ' : '')+when(r.at)
     : oral != null
       ? 'Evaluación media · '+oral+'/25 · '+stamp
       : (project === 'kamuk' && avance)
         ? 'Evaluación · ilustra el avance del 9 de noviembre · '+when(r.at)
         : 'Reporte de desempeño'+(r.prueba ? ' · '+r.prueba : '')+' · '+when(r.at);
-  const paceLine = project === 'kamuk' ? yearAdvance(j.start, j.now, s) : (j.now === j.start ? 'El oral se sostuvo en '+j.now+'.' : 'El oral pasó de '+j.start+' a '+j.now+'.');
-  const aheadLine = project === 'kamuk' ? whereWillBe(j.start, j.now, j.toward) : (Number(j.now) >= 24 ? 'Sostuvo el '+j.now+' sobre 25.' : 'El siguiente queda en '+j.toward+' sobre 25.');
+  const paceLine = yearAdvance(j.start, j.now, subject);
+  const aheadLine = whereWillBe(j.start, j.now, j.toward);
   return '<div class="rep"><div class="who"><div><h1>'+esc(s.name)+'</h1><p>'+esc(head)+'</p></div><div class="tools">'+(canEdit?'<button type="button" class="edit" id="edit">Editar</button>':'')+'<button type="button" class="edit" id="back">Volver a la evaluación</button></div></div>'+
     '<p>'+esc(paceLine)+'</p>'+
-    '<section class="path"><article><span>De dónde viene</span><b>'+j.start+'</b><small>sobre 25</small><p>'+esc('El oral al inicio. '+(project === 'kamuk' ? bandOfReport(j.start)+'.' : (g ? g.oral.start : parentLevel(j.start))))+'</p></article>'+
-    '<article><span>Dónde está</span><b>'+j.now+'</b><small>sobre 25</small><p>'+esc('El mismo oral, ahora. '+(project === 'kamuk' ? bandOfReport(j.now)+'.' : (g ? g.oral.now : parentLevel(j.now))))+'</p></article>'+
-    '<article class="ahead"><span>'+(project === 'kamuk' ? 'Para dónde va' : 'Dónde estará')+'</span><b>'+(project === 'kamuk' ? destinationBand(j.now, j.toward) : (bandOfOral(j.now) === 'B2+' ? 'C1' : j.toward))+'</b><small>'+(project === 'kamuk' ? 'El siguiente paso' : (bandOfOral(j.now) === 'B2+' ? 'La próxima escala' : (bandOfOral(j.toward) !== bandOfOral(j.now) ? bandOfOral(j.toward) : (j.toward !== Math.min(25, j.now + (j.gain > 0 ? j.gain : 1)) ? 'proyección' : (j.gain < 0 ? 'siguiente' : 'al mismo ritmo')))))+'</small><p class="fine">'+esc(aheadLine)+'</p></article></section>'+
+    '<section class="path"><article><span>De dónde viene</span><b>'+j.start+'</b><small>sobre 25</small><p>'+esc('El oral al inicio. '+bandOfReport(j.start)+'.')+'</p></article>'+
+    '<article><span>Dónde está</span><b>'+j.now+'</b><small>sobre 25</small><p>'+esc('El mismo oral, ahora. '+bandOfReport(j.now)+'.')+'</p></article>'+
+    '<article class="ahead"><span>Para dónde va</span><b>'+destinationBand(j.now, j.toward)+'</b><small>El siguiente paso</small><p class="fine">'+esc(aheadLine)+'</p></article></section>'+
     '<div class="chart">'+inicioAhora(subject, { from: j.start, quiet: true })+'</div>'+
     '<h3>Esta evaluación</h3><div class="result"><div><b>'+(oral != null ? oral : ((g && g.oralSum != null) ? g.oralSum : (hasSheet ? (r.mean==null?'—':r.mean) : s.total)))+'</b><span>'+(oral != null ? (r.kind === 'final' ? 'Evaluación final' : stamp)+', sobre 25' : ((g && g.oralSum != null) ? 'KPI de esta evaluación' : (hasSheet ? 'Exposición' : 'Oral de la ficha')))+'</span></div></div>'+
     (s.prom ? '<p>Promedio de la ficha: '+esc(s.prom)+'.</p>' : '')+
@@ -4675,7 +4825,14 @@ document.body.addEventListener('click', e => {
     render();
     return;
   }
-  const pip = e.target.closest('.pip, .cas');
+  const skinHead = e.target.closest('[data-skin]');
+  if (skinHead && !e.target.closest('.skin-lv')) {
+    const id = skinHead.getAttribute('data-skin');
+    skinOpen = skinOpen === id ? '' : id;
+    render();
+    return;
+  }
+  const pip = e.target.closest('.pip, .cas, .skin-lv');
   if (pip) {
     if (!edits[current].fresh && !edits[current].editingId) return;
     edits[current].scores[pip.dataset.id] = +pip.dataset.n;
@@ -4683,6 +4840,24 @@ document.body.addEventListener('click', e => {
     savedMark = false;
     render();
   }
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  const tag = e.target && e.target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  const ed = edits[current];
+  if (!ed || (!ed.fresh && !ed.editingId) || !skinOpen) return;
+  const c = criteria.concat(WORK, kpis).find(function (item) { return item.id === skinOpen; });
+  if (!c) return;
+  const max = kpis.some(function (k) { return k.id === c.id; }) ? 5 : 8;
+  const cur = Number(ed.scores[c.id]);
+  const next = e.key === 'ArrowRight' ? (cur >= 1 ? Math.min(max, cur + 1) : 1) : (cur >= 1 ? Math.max(1, cur - 1) : 1);
+  if (next === cur && cur >= 1) return;
+  ed.scores[c.id] = next;
+  saveSheet();
+  savedMark = false;
+  e.preventDefault();
+  render();
 });
 function seedJuly() {
   let changed = false;
