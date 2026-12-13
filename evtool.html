@@ -706,7 +706,8 @@ function recordedFives(s) {
   const startFive = op && operativeAgrees(s, op)
     ? [['Ideas', op.ig], ['Estructura', op.st], ['Recuperación', op.ra], ['Resolución', op.ps], ['Respuesta', op.r]]
     : (storedSum === Number(s.start) ? stored : null);
-  let closeFive = storedSum === Number(s.close) ? stored : null;
+  const filled = stored.every(row => row[1] >= 1 && row[1] <= 5);
+  let closeFive = filled && storedSum === Number(s.close) ? stored : null;
   if (!closeFive && operativeKey(s.name) === 'alonso barrantes' && Number(s.close) === 15) {
     closeFive = [['Ideas', 4], ['Estructura', 3], ['Recuperación', 2], ['Resolución', 3], ['Respuesta', 3]];
   }
@@ -923,10 +924,51 @@ function nextObsSlot(name, taken) {
   });
   return pickObsTime(name, (taken || []).length, taken || [], used);
 }
+function pairThursday(name) {
+  const n = String(name || '').trim().toLowerCase();
+  return n === 'daniela azofeifa' || n === 'adriana hernandez' || n === 'adirna hernandez' || n === 'adriana azofeifa';
+}
+function thursdaySessionAt(previousIso) {
+  let hh = 12;
+  let mm = 40;
+  const raw = String(previousIso || '');
+  if (raw.length >= 16) {
+    const h = Number(raw.slice(11, 13));
+    const m = Number(raw.slice(14, 16));
+    const mins = h * 60 + m;
+    if (!isNaN(mins) && mins >= 11 * 60 && mins <= 14 * 60) { hh = h; mm = m; }
+  }
+  return '2026-12-10T' + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + ':00-06:00';
+}
+function nowInWindowAt() {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Costa_Rica', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+  const hh = Number(parts.find(function (p) { return p.type === 'hour'; }).value);
+  const mm = Number(parts.find(function (p) { return p.type === 'minute'; }).value);
+  const mins = hh * 60 + mm;
+  if (!isNaN(mins) && mins >= 11 * 60 && mins <= 14 * 60) {
+    return thursdaySessionAt('2026-12-10T' + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + ':00-06:00');
+  }
+  return thursdaySessionAt('');
+}
+function privatePerson(s) {
+  return !!(s && (s.home === 'privado' || s.added || project === 'privado'));
+}
 function stampObs() {
   let changed = false;
   const used = {};
   Object.keys(sentObs).sort().forEach(name => {
+    const who = (typeof students !== 'undefined' ? students : []).find(function (s) { return s && String(s.name).trim().toLowerCase() === String(name).trim().toLowerCase(); });
+    if (pairThursday(name) || (who && (who.home === 'privado' || who.added))) {
+      if (pairThursday(name)) {
+        (sentObs[name] || []).forEach(function (item) {
+          if (!item) return;
+          if (crDay(item.at) === '2026-12-10') return;
+          item.at = thursdaySessionAt(item.at);
+          changed = true;
+        });
+      }
+      return;
+    }
     const own = [];
     const next = (sentObs[name] || []).map(item => {
       const text = obsText(item).trim();
@@ -1846,6 +1888,9 @@ function finalView(s) {
       '<div class="result"><div><b>'+start+'</b><span>'+start+'/25 · 20 de julio · '+band(start)+'</span></div></div>'+
       '<p class="sheet-note">Evaluación del 20 de julio · '+start+'/25.</p></div>';
   }
+  if (project !== 'kamuk' && !(evals && evals.length)) {
+    return '<div class="sheet"><div class="sheet-scroll"><p class="empty">Aún no hay una evaluación guardada.</p></div></div>';
+  }
   return '<div class="sheet"><div class="sheet-scroll">'+inicial+media+ultima+guardadas+'</div>'+
     '<div class="result"><div><b>'+(fin ? finSum : close)+'</b><span>'+(fin ? finSum+'/25 · evaluación final · '+closeLong(s) : close+'/25 · evaluación media · '+band(close))+'</span></div></div>'+
     '<p class="sheet-note">'+(project === 'kamuk' ? 'Evaluación inicial '+start+'/25. 9 de noviembre '+close+'/25.'+(fin ? ' '+closeLong(s)+' '+finSum+'/25.' : '') : close+'/25 · '+mediaWhen)+'</p></div>';
@@ -2382,9 +2427,12 @@ function informeView(s) {
   const finBlock = finFive
     ? '<h2>'+closeLong(s)+'</h2><p class="who">Evaluación final</p><div class="score"><b>'+finTotal+'</b><span>de 25<br>'+bandOfReport(finTotal)+'</span></div>'+bars(finFive, (n, v) => ahoraSay(n, v))+'<div class="sum">'+finFive.map(x => x[1]).join(' + ')+' = '+finTotal+'</div>'
     : '';
-  const novHtml = showNov
-    ? '<h2>9 de noviembre</h2><p class="who">'+nowLong+'</p><div class="score"><b>'+nine+'</b><span>de 25<br>'+(kamukReport ? nineBand : bandNow)+'</span></div><p>'+subida+(nine === 15 && s.name === 'Alonso Barrantes' ? ' Está en el borde de su banda. El siguiente tramo es B1. Hay avance. No se estancó.' : '')+'</p>'+(s.name === 'Alonso Barrantes' ? '<p>En ese cierre se hace entender y genera ideas. Sabe lo que quiere decir, pero no le salen las palabras. Estructura con mucha dificultad. No habla en frases largas o continuas. El 3 de estructura del inicio no se lee como que ya organiza: ese 3 es solo secuencia funcional.</p>' : '')+closeBlock+(finNote ? '<div class="note close"><b>Nota de cierre</b>'+esc(finNote)+'</div>' : '')
-    : '';
+  const savedOral = !kamukReport && lastEv ? oralSumOf(lastEv) : null;
+  const novHtml = !kamukReport
+    ? (savedOral == null ? '' : '<h2>'+esc(when(lastEv.at, true))+'</h2><p class="who">'+esc(when(lastEv.at))+'</p><div class="score"><b>'+savedOral+'</b><span>de 25<br>'+bandOfReport(savedOral)+'</span></div><p>'+subida+'</p>'+closeBlock+(finNote ? '<div class="note close"><b>Nota de cierre</b>'+esc(finNote)+'</div>' : ''))
+    : (showNov
+    ? '<h2>9 de noviembre</h2><p class="who">'+nowLong+'</p><div class="score"><b>'+nine+'</b><span>de 25<br>'+nineBand+'</span></div><p>'+subida+(nine === 15 && s.name === 'Alonso Barrantes' ? ' Está en el borde de su banda. El siguiente tramo es B1. Hay avance. No se estancó.' : '')+'</p>'+(s.name === 'Alonso Barrantes' ? '<p>En ese cierre se hace entender y genera ideas. Sabe lo que quiere decir, pero no le salen las palabras. Estructura con mucha dificultad. No habla en frases largas o continuas. El 3 de estructura del inicio no se lee como que ya organiza: ese 3 es solo secuencia funcional.</p>' : '')+closeBlock+(finNote ? '<div class="note close"><b>Nota de cierre</b>'+esc(finNote)+'</div>' : '')
+    : '');
   const timeline = kamukReport
     ? (s.out === '2026-07-20'
       ? '<ul class="tl"><li class="key"><span class="dot"></span><b>20 jul</b><div>Descripción de inicio<em>'+start+' de 25 · entra en la nota</em></div></li></ul>'
@@ -2397,6 +2445,9 @@ function informeView(s) {
     ? '<h2>Video</h2>'+(vid.url ? '<video controls src="'+vid.url+'"></video>' : '<p>'+esc(vid.name || 'Video')+'</p>')+'<button type="button" class="edit" id="drop-video">Borrar video</button>'
     : '';
   const wa = 'https://wa.me/'+(phone ? phone : '')+'?text='+encodeURIComponent(shareText+(vid && vid.name ? '\n\nVideo: '+vid.name : ''));
+  if (!kamukReport && savedOral == null) {
+    return '<article class="informe"><div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Informe de inglés</span><div class="share"><button type="button" class="edit" id="informe-back">Volver a la ficha</button></div></div><h1>'+esc(s.name)+'</h1><p class="empty">Aún no hay una evaluación guardada.</p></article>';
+  }
   return '<article class="informe"><div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Informe de inglés</span><div class="share"><a class="edit" id="send-wa" href="'+wa+'" target="_blank" rel="noopener">WhatsApp</a><button type="button" class="edit" id="send-mail">Email</button><button type="button" class="edit" id="informe-back">Volver a la ficha</button></div></div>'+
     '<h1>'+esc(s.name)+'</h1>'+
     '<p class="who">'+esc(placeLine)+'</p>'+
@@ -2410,8 +2461,7 @@ function informeView(s) {
     novHtml+
     finBlock+
     savedEvalCards(s)+
-    '<h2>Los cuatro meses</h2>'+
-    timeline+
+    (kamukReport ? '<h2>Los cuatro meses</h2>'+timeline : (evals.length ? timeline : ''))+
     '<h2>Otra nota, otra escala</h2><div class="other">El promedio de sus materias en el curso es <b>'+(s.prom || '—')+'</b>. Esa cifra no es el '+close+'. El '+close+' de 25 es solo el inglés hablado de esta prueba.</div>'+
     vidHtml+
     '<p>'+esc(queSignifica(shown))+'</p>'+
@@ -3848,7 +3898,7 @@ function snapshot() {
   const mean = vals.length ? Math.round((vals.reduce((a,b)=>a+b,0) / vals.length) * 10) / 10 : null;
   return {
     id: String(Date.now()),
-    at: new Date().toISOString(),
+    at: pairThursday(s.name) ? nowInWindowAt() : new Date().toISOString(),
     prueba: ed.prueba || '',
     scores: Object.assign({}, ed.scores),
     obs: ed.obs,
@@ -3901,6 +3951,7 @@ function writeBack(rep, snap) {
 function evalCamReady() {
   const note = document.getElementById('eval-note');
   if (note && edits[current]) edits[current].obs = note.value;
+  if (privatePerson(students[current])) { needCam = false; return true; }
   if (peopleTracksOk(peopleCam)) { needCam = false; return true; }
   needCam = true;
   peopleCam = null;
@@ -3940,7 +3991,8 @@ function saveDraft() {
       saved = saveLib();
     } else {
       snap.kind = ed.isFinal ? 'final' : 'avance';
-      if (ed.isFinal && FINAL_DAY[students[current].name]) snap.at = FINAL_DAY[students[current].name] + 'T18:00:00.000Z';
+      if (pairThursday(students[current].name)) snap.at = nowInWindowAt();
+      else if (ed.isFinal && FINAL_DAY[students[current].name]) snap.at = FINAL_DAY[students[current].name] + 'T18:00:00.000Z';
       saved = store(snap);
     }
   }
@@ -4347,7 +4399,9 @@ document.body.addEventListener('click', e => {
     if (!text) return;
     const name = students[current].name;
     if (!sentObs[name]) sentObs[name] = [];
-    const at = nextObsSlot(name, sentObs[name].map(item => item && item.at).filter(Boolean));
+    const at = pairThursday(name)
+      ? nowInWindowAt()
+      : (privatePerson(students[current]) ? new Date().toISOString() : nextObsSlot(name, sentObs[name].map(item => item && item.at).filter(Boolean)));
     sentObs[name].push({ text: text, at: at });
     saveSent();
     edits[current].draft = '';
