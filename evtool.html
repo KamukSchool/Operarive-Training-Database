@@ -98,7 +98,7 @@
   .ficha > div { display: grid; grid-template-columns: 140px 1fr; border-bottom: 1px solid var(--line); }
   .ficha > div:last-child { border-bottom: 0; }
   .ficha span { padding: 12px 16px; color: var(--muted); font-size: 13px; }
-  .ficha input, .ficha textarea { width: 100%; border: 0; background: transparent; padding: 12px 16px; font: inherit; color: var(--ink); resize: vertical; }
+  .ficha input, .ficha textarea, .ficha select { width: 100%; border: 0; background: transparent; padding: 12px 16px; font: inherit; color: var(--ink); resize: vertical; }
   #people-cam { width: 100%; max-height: 220px; background: #111; border-radius: 12px; display: block; margin: 8px 0; }
   .ficha b { padding: 12px 16px; font-weight: 650; line-height: 1.45; }
   .informe { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 28px 32px 36px; }
@@ -1590,7 +1590,8 @@ function avg(vals) {
 }
 function inProject(s) {
   if (project === 'privado') return s.home === 'privado';
-  if (project === 'kamuk') return s.home !== 'privado';
+  if (project === 'muni') return s.home === 'muni';
+  if (project === 'kamuk') return s.home !== 'privado' && s.home !== 'muni';
   return false;
 }
 function renderList() {
@@ -1955,14 +1956,28 @@ function bindFiles() {
   });
 }
 const PHONE = {};
+function projectName(id) {
+  if (id === 'kamuk') return 'Kamuk';
+  if (id === 'muni') return 'Municipalidad COR';
+  if (id === 'privado') return 'Estudiante privado';
+  return '—';
+}
 function fichaHtml(s) {
-  const rows = [
+  const rows = s.added ? [
+    ['Nombre', s.name],
+    ['Teléfono', s.phone || '—'],
+    ['Trainer', s.leadTrainer || '—'],
+    ['Código', s.kamukId || '—'],
+    ['Teléfono / Email', s.contact || '—'],
+    ['Proyecto', projectName(s.home)],
+    ['Observaciones', s.note || '—']
+  ] : [
     ['Nombre', s.name],
     ['Grado', s.section || '—']
   ];
-  if (project === 'kamuk') rows.push(['Trainers', 'Robert Grego']);
-  rows.push(
-    ['Lead Trainer', s.added ? (s.leadTrainer || '—') : 'Johnny Ramirez M'],
+  if (!s.added && project === 'kamuk') rows.push(['Trainers', 'Robert Grego']);
+  if (!s.added) rows.push(
+    ['Lead Trainer', 'Johnny Ramirez M'],
     ['Teléfono', s.phone || PHONE[s.name] || '—'],
     ['Colegio', s.colegio || (project === 'kamuk' ? 'Colegio Kamuk' : (project === 'muni' ? 'Municipalidad COR' : 'Estudiante privado'))],
     ['Kamuk ID', s.kamukId || '—']
@@ -3000,6 +3015,7 @@ function blankFicha() {
     why: '',
     kamukId: '',
     phone: '',
+    contact: '',
     colegio: '',
     leadTrainer: '',
     sample: true,
@@ -3022,17 +3038,12 @@ function readFichaForm() {
     return el ? el.value.trim() : '';
   };
   personDraft.name = take('pf-name');
-  personDraft.section = take('pf-section');
-  personDraft.leadTrainer = take('pf-trainer');
   personDraft.phone = take('pf-phone');
-  personDraft.colegio = take('pf-colegio') || 'Estudiante privado';
-  personDraft.kamukId = take('pf-id');
-  personDraft.company = take('pf-company');
-  personDraft.mission = take('pf-mission');
-  personDraft.vision = take('pf-vision');
-  personDraft.why = take('pf-why');
-  personDraft.gain = take('pf-gain');
-  personDraft.home = 'privado';
+  personDraft.leadTrainer = take('pf-trainer');
+  personDraft.kamukId = take('pf-code');
+  personDraft.contact = take('pf-contact');
+  personDraft.home = take('pf-project');
+  personDraft.note = take('pf-obs');
   personDraft.sample = true;
   personDraft.added = true;
   return personDraft;
@@ -3074,6 +3085,10 @@ function saveFicha() {
     if (warn) warn.textContent = 'Escribe el nombre.';
     return;
   }
+  if (!p.home) {
+    if (warn) warn.textContent = 'Elige el proyecto.';
+    return;
+  }
   p.fichaSaved = true;
   if (p.phone) PHONE[p.name] = p.phone;
   let idx = students.findIndex(function (s) { return s.addedId && s.addedId === p.addedId; });
@@ -3096,6 +3111,7 @@ function saveFicha() {
   } else {
     students[idx] = p;
   }
+  if (edits[idx]) edits[idx].obs = p.note || '';
   personDraft = p;
   persistFichas();
   current = idx;
@@ -3104,24 +3120,22 @@ function saveFicha() {
 function personFichaView() {
   const d = personDraft || blankFicha();
   const saved = !!d.fichaSaved;
+  const projectPick = '<div><span>Proyecto</span><select id="pf-project">'+
+    '<option value=""'+(d.home ? '' : ' selected')+'>Elige el proyecto</option>'+
+    '<option value="kamuk"'+(d.home==='kamuk'?' selected':'')+'>Kamuk</option>'+
+    '<option value="muni"'+(d.home==='muni'?' selected':'')+'>Municipalidad COR</option>'+
+    '<option value="privado"'+(d.home==='privado'?' selected':'')+'>Estudiante privado</option>'+
+    '</select></div>';
   return '<article class="informe"><div class="who"><div><h1>'+(d.name ? esc(d.name) : 'Nueva persona')+'</h1><p>Guardá la ficha. Después se puede evaluar.</p></div><div class="tools"><button type="button" class="edit" id="person-back">Volver</button></div></div>'+
     '<section class="ficha">'+
     fichaField('Nombre', 'pf-name', d.name)+
-    fichaField('Grado', 'pf-section', d.section)+
-    fichaField('Lead Trainer', 'pf-trainer', d.leadTrainer)+
     fichaField('Teléfono', 'pf-phone', d.phone)+
-    fichaField('Colegio', 'pf-colegio', d.colegio)+
-    fichaField('Kamuk ID', 'pf-id', d.kamukId)+
+    fichaField('Trainer', 'pf-trainer', d.leadTrainer)+
+    fichaField('Código', 'pf-code', d.kamukId)+
+    fichaField('Teléfono / Email', 'pf-contact', d.contact)+
+    projectPick+
+    fichaField('Observaciones', 'pf-obs', d.note, true)+
     '</section>'+
-    '<h2 class="sec-h">Proyecto</h2>'+
-    '<section class="ficha">'+
-    fichaField('Empresa', 'pf-company', d.company)+
-    fichaField('Misión', 'pf-mission', d.mission, true)+
-    fichaField('Visión', 'pf-vision', d.vision, true)+
-    fichaField('Why', 'pf-why', d.why, true)+
-    '</section>'+
-    '<h2 class="sec-h">Lo que hizo</h2>'+
-    '<section class="ficha">'+fichaField('Lo que hizo', 'pf-gain', d.gain, true)+'</section>'+
     '<p class="who" id="person-warn">'+(saved ? 'Ficha guardada. Ya se puede evaluar.' : '')+'</p>'+
     '<div class="tools"><button type="button" class="save'+(saved ? ' on' : '')+'" id="person-save">'+(saved ? 'Ficha guardada' : 'Guardar')+'</button>'+
     '<button type="button" class="gen" id="person-eval"'+(saved ? '' : ' disabled')+'>Evaluar</button></div></article>';
@@ -3163,7 +3177,8 @@ function render() {
     return;
   }
   if (crumb) crumb.textContent = kamuk ? '10.º A & B Kamuk · 20 de julio al 24 de noviembre de 2026' : (privado ? 'Estudiante privado' : (project === 'muni' ? 'Municipalidad COR' : 'Elige el proyecto'));
-  if (!kamuk && !privado) {
+  const muniLive = project === 'muni' && students.some(function (s) { return s.added && s.home === 'muni' && s.fichaSaved; });
+  if (!kamuk && !privado && !muniLive) {
     if (goStudents) goStudents.hidden = true;
     if (goGroup) goGroup.hidden = true;
     if (bodyEl) { bodyEl.classList.add('solo'); bodyEl.classList.remove('rail'); }
@@ -3178,14 +3193,14 @@ function render() {
     putHold();
     return;
   }
-  if (privado) groupOn = false;
+  if (privado || project === 'muni') groupOn = false;
   if (!students[current] || !inProject(students[current])) {
     const i = students.findIndex(inProject);
     if (i >= 0) current = i;
   }
   renderList();
-  if (goStudents) goStudents.hidden = privado || !groupOn;
-  if (goGroup) goGroup.hidden = privado || groupOn;
+  if (goStudents) goStudents.hidden = privado || project === 'muni' || !groupOn;
+  if (goGroup) goGroup.hidden = privado || project === 'muni' || groupOn;
   if (bodyEl) {
     bodyEl.classList.toggle('solo', groupOn);
     bodyEl.classList.toggle('rail', !groupOn && listHidden);
@@ -4146,7 +4161,7 @@ document.body.addEventListener('click', e => {
     if (!personDraft || !personDraft.fichaSaved) return;
     personOn = false;
     peopleOn = false;
-    project = 'privado';
+    project = personDraft.home || 'privado';
     groupOn = false;
     informeOn = false;
     execOn = false;
@@ -4154,7 +4169,7 @@ document.body.addEventListener('click', e => {
     tab = 'eval';
     viewMode = 'eval';
     const sel = document.getElementById('project');
-    if (sel) sel.value = 'privado';
+    if (sel) sel.value = project;
     const idx = students.findIndex(function (s) { return s.addedId && personDraft && s.addedId === personDraft.addedId; });
     if (idx >= 0) current = idx;
     render();
