@@ -1926,16 +1926,17 @@ function oralNow(s) {
 }
 function savedEvalMarkup(r) {
   const scores = r.scores || {};
-  const expo = criteria.filter(c => scores[c.id] != null).map(c => explainRow(c.name, scores[c.id]+'. '+c.levels[scores[c.id] - 1])).join('');
-    const kpi = kpis.filter(c => scores[c.id] != null).map(c => explainRow(c.name, scores[c.id]+'. '+ahoraSay(c.name, scores[c.id]))).join('');
+  const expo = criteria.filter(c => scores[c.id] != null).map(c => explainRow(c.name, scores[c.id]+'. '+(c.levels[scores[c.id] - 1] || ''))).join('');
+  const work = WORK.filter(c => scores[c.id] != null).map(c => explainRow(c.name, scores[c.id]+'. '+(levelText(c, scores[c.id]) || ''))).join('');
+  const kpi = kpis.filter(c => scores[c.id] != null).map(c => explainRow(c.name, scores[c.id]+'. '+ahoraSay(c.name, scores[c.id]))).join('');
   const nums = kpis.map(c => scores[c.id]).filter(v => v != null);
   const total = nums.length === 5 ? nums.reduce((a, b) => a + Number(b), 0) : null;
   const title = 'Evaluación'+(r.prueba ? ' · '+r.prueba : '')+(total != null ? ' · '+total+'/25' : '')+' · '+when(r.at, true);
   const comment = String(r.obs || '').trim();
   return '<h2>'+esc(title)+'</h2>'+
     (expo ? '<h2>Exposición · 1 a 8</h2>'+expo : '')+
-    (expo && kpi ? '<h2>KPI del oral · 1 a 5</h2>' : '')+
-    kpi+
+    (work ? '<h2>Operativo · 1 a 8</h2>'+work : '')+
+    (kpi ? '<h2>KPI del oral · 1 a 5</h2>'+kpi : '')+
     (comment ? '<h2>Comentario</h2><p class="mean" style="padding:0 16px 12px">'+esc(comment)+'</p>' : '');
 }
 function savedEvalCards(s) {
@@ -2581,15 +2582,53 @@ function analisisDe(s) {
   const nota = fraseNota(s);
   return [abre, limite, nota ? 'Al entrar: '+nota : '', espera].filter(Boolean).join(' ');
 }
+function privateSavedInforme(s, evals) {
+  const first = evals[0];
+  const last = evals[evals.length - 1];
+  const place = 'Estudiante privado · '+when(first.at, true)+(last !== first ? ' al '+when(last.at, true) : '');
+  const blocks = evals.map(function (r) {
+    const w = pesoOf(r.scores);
+    const oral = oralSumOf(r);
+    const expo = expoMeanOf(r);
+    const work = workMeanOf(r);
+    const bits = [];
+    if (expo != null) bits.push('<div class="hc"><span>Exposición</span><b>'+expo+'</b><small>de 8 · '+esc(when(r.at, true))+'</small></div>');
+    if (work != null) bits.push('<div class="hc"><span>Operativo</span><b>'+work+'</b><small>de 8</small></div>');
+    if (oral != null) bits.push('<div class="hc"><span>Dónde está</span><b>'+bandOfReport(oral)+'</b><small>'+oral+' de 25</small></div>');
+    if (w.pct != null) bits.push('<div class="hc"><span>Peso</span><b>'+w.pct+'%</b><small>'+w.have+' de '+w.need+' líneas</small></div>');
+    return (bits.length ? '<section class="hero">'+bits.join('')+'</section>' : '')+'<div class="sheet">'+savedEvalMarkup(r)+'</div>';
+  }).join('');
+  const timeline = '<ul class="tl">'+evals.map(function (r, i) {
+    const oral = oralSumOf(r);
+    const w = pesoOf(r.scores);
+    const edge = i === 0 || i === evals.length - 1;
+    const em = oral != null ? oral+' de 25 · '+bandOfReport(oral) : (w.pct != null ? 'Peso '+w.pct+'%' : '');
+    return '<li'+(edge ? ' class="key"' : '')+'><span class="dot"></span><b>'+esc(when(r.at))+'</b><div>'+esc(r.prueba || 'Evaluación')+'<em>'+esc(em)+'</em></div></li>';
+  }).join('')+'</ul>';
+  const span = last === first ? when(first.at, true) : when(first.at, true)+' al '+when(last.at, true);
+  return '<article class="informe"><div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Informe de inglés</span><div class="share"><button type="button" class="edit" id="informe-back">Volver a la ficha</button></div></div>'+
+    '<h1>'+esc(s.name)+'</h1><p class="who">'+esc(place)+'</p>'+blocks+
+    '<h2>'+esc(span)+'</h2>'+timeline+
+    (s.prom ? '<h2>Otra nota, otra escala</h2><div class="other">El promedio de sus materias en el curso es <b>'+esc(String(s.prom))+'</b>.</div>' : '')+
+    '</article>';
+}
 function informeView(s) {
   const kamukReport = project === 'kamuk';
   const evals = ((project === 'privado' || (s && s.home === 'privado')) ? privateLib(s) : (library[s.name] || [])).slice().sort((a, b) => new Date(a.at) - new Date(b.at));
   const firstEv = evals[0] || null;
   const lastEv = evals.length ? evals[evals.length - 1] : null;
+  const oralEvs = kamukReport ? [] : evals.filter(function (r) { return oralSumOf(r) != null; });
+  const oralFirst = oralEvs[0] || null;
+  const oralLast = oralEvs.length ? oralEvs[oralEvs.length - 1] : null;
+  const scoredEvs = kamukReport ? [] : evals.filter(function (r) { return r && r.scores && pesoOf(r.scores).pct != null; });
+  if (!kamukReport && !oralEvs.length && !scoredEvs.length) {
+    return '<article class="informe"><div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Informe de inglés</span><div class="share"><button type="button" class="edit" id="informe-back">Volver a la ficha</button></div></div><h1>'+esc(s.name)+'</h1><p class="empty">Aún no hay una evaluación guardada.</p></article>';
+  }
+  if (!kamukReport && !oralEvs.length) return privateSavedInforme(s, scoredEvs);
   const first = s.name.split(' ')[0];
-  const start = kamukReport ? Number(s.start) : (firstEv && oralSumOf(firstEv) != null ? oralSumOf(firstEv) : Number(s.start));
+  const start = kamukReport ? Number(s.start) : oralSumOf(oralFirst);
   const novScore = kamukReport ? Number(s.novClose != null ? s.novClose : s.close) : 0;
-  const close = kamukReport ? (s.out === '2026-07-20' ? Number(s.start) : oralNow(s)) : (lastEv && oralSumOf(lastEv) != null ? oralSumOf(lastEv) : oralNow(s));
+  const close = kamukReport ? (s.out === '2026-07-20' ? Number(s.start) : oralNow(s)) : oralSumOf(oralLast);
   const shown = Object.assign({}, s, kamukReport ? { close: close } : { close: close, start: start });
   const gain = close - start;
   const atTop = close >= 25;
@@ -2640,7 +2679,7 @@ function informeView(s) {
     const pairs = kpis.map(function (c) { return [c.name, Number(rec.scores[c.id])]; });
     return pairs.every(function (p) { return p[1] >= 1 && p[1] <= 5; }) ? pairs : null;
   };
-  const fromFive = kamukReport ? null : evalFive(firstEv);
+  const fromFive = kamukReport ? null : evalFive(oralFirst);
   const startBlock = kamukReport
     ? (startFive
       ? bars(startFive, (n) => startExplain(s, n))+'<div class="sum">'+startFive.map(x => x[1]).join(' + ')+' = '+start+'</div>'
@@ -2659,10 +2698,10 @@ function informeView(s) {
   const placeLine = kamukReport
     ? (s.section || '10.º A')+' · Cuatro meses, del 20 de julio al 24 de noviembre de 2026'
     : (project === 'muni' ? 'Municipalidad COR' : 'Estudiante privado')+(firstEv ? ' · '+when(firstEv.at, true)+(lastEv && lastEv !== firstEv ? ' al '+when(lastEv.at, true) : '') : '');
-  const fromWhen = kamukReport ? '20 de julio' : (firstEv ? when(firstEv.at, true) : '—');
-  const nowWhen = kamukReport ? (s.out === '2026-07-20' ? '20 de julio' : closeLong(s)) : (lastEv ? when(lastEv.at, true) : '—');
-  const fromLong = kamukReport ? 'Lunes 20 de julio de 2026 · test de entrada' : (firstEv ? when(firstEv.at)+' · evaluación' : '—');
-  const nowLong = kamukReport ? 'Lunes 9 de noviembre de 2026' : (lastEv ? when(lastEv.at) : '—');
+  const fromWhen = kamukReport ? '20 de julio' : (oralFirst ? when(oralFirst.at, true) : '—');
+  const nowWhen = kamukReport ? (s.out === '2026-07-20' ? '20 de julio' : closeLong(s)) : (oralLast ? when(oralLast.at, true) : '—');
+  const fromLong = kamukReport ? 'Lunes 20 de julio de 2026 · test de entrada' : (oralFirst ? when(oralFirst.at)+' · evaluación' : '—');
+  const nowLong = kamukReport ? 'Lunes 9 de noviembre de 2026' : (oralLast ? when(oralLast.at) : '—');
   const lead = movimiento(shown);
   const nine = kamukReport ? (closeFive ? closeSum : novScore) : close;
   const nineBand = kamukReport ? bandOfReport(nine) : bandNow;
@@ -2676,10 +2715,10 @@ function informeView(s) {
   const originBlock = (!kamukReport && fromFive)
     ? '<h2>De dónde viene</h2><p class="who">'+esc(fromLong)+'</p><div class="score"><b>'+start+'</b><span>de 25<br>'+bandOfReport(start)+'</span></div><p>Entró con '+start+' de 25.'+(iniNote ? ' '+esc(iniNote) : '')+'</p>'+startBlock+(iniNote ? '<div class="note"><b>Nota de inicio</b>'+esc(iniNote)+'</div>' : '')
     : '';
-  const extraCards = kamukReport ? '' : evals.filter(function (r) { return r && r !== firstEv && r !== lastEv && r.kind !== 'final'; }).map(function (r) { return '<div class="sheet">'+savedEvalMarkup(r)+'</div>'; }).join('');
-  const savedOral = !kamukReport && lastEv ? oralSumOf(lastEv) : null;
+  const extraCards = kamukReport ? '' : evals.filter(function (r) { return r && r !== oralFirst && r !== oralLast && r.kind !== 'final' && r.scores && pesoOf(r.scores).pct != null; }).map(function (r) { return '<div class="sheet">'+savedEvalMarkup(r)+'</div>'; }).join('');
+  const savedOral = !kamukReport && oralLast ? oralSumOf(oralLast) : null;
   const novHtml = !kamukReport
-    ? (savedOral == null ? '' : '<h2>'+esc(when(lastEv.at, true))+'</h2><p class="who">'+esc(when(lastEv.at))+'</p><div class="score"><b>'+savedOral+'</b><span>de 25<br>'+bandOfReport(savedOral)+'</span></div><p>'+subida+'</p>'+closeBlock+(finNote ? '<div class="note close"><b>Nota de cierre</b>'+esc(finNote)+'</div>' : ''))
+    ? (savedOral == null ? '' : '<h2>'+esc(when(oralLast.at, true))+'</h2><p class="who">'+esc(when(oralLast.at))+'</p><div class="score"><b>'+savedOral+'</b><span>de 25<br>'+bandOfReport(savedOral)+'</span></div><p>'+subida+'</p>'+closeBlock+(finNote ? '<div class="note close"><b>Nota de cierre</b>'+esc(finNote)+'</div>' : ''))
     : (showNov
     ? '<h2>9 de noviembre</h2><p class="who">'+nowLong+'</p><div class="score"><b>'+nine+'</b><span>de 25<br>'+nineBand+'</span></div><p>'+subida+(nine === 15 && s.name === 'Alonso Barrantes' ? ' Está en el borde de su banda. El siguiente tramo es B1. Hay avance. No se estancó.' : '')+'</p>'+(s.name === 'Alonso Barrantes' ? '<p>En ese cierre se hace entender y genera ideas. Sabe lo que quiere decir, pero no le salen las palabras. Estructura con mucha dificultad. No habla en frases largas o continuas. El 3 de estructura del inicio no se lee como que ya organiza: ese 3 es solo secuencia funcional.</p>' : '')+closeBlock+(finNote ? '<div class="note close"><b>Nota de cierre</b>'+esc(finNote)+'</div>' : '')
     : '');
@@ -2695,9 +2734,6 @@ function informeView(s) {
     ? '<h2>Video</h2>'+(vid.url ? '<video controls src="'+vid.url+'"></video>' : '<p>'+esc(vid.name || 'Video')+'</p>')+'<button type="button" class="edit" id="drop-video">Borrar video</button>'
     : '';
   const wa = 'https://wa.me/'+(phone ? phone : '')+'?text='+encodeURIComponent(shareText+(vid && vid.name ? '\n\nVideo: '+vid.name : ''));
-  if (!kamukReport && savedOral == null) {
-    return '<article class="informe"><div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Informe de inglés</span><div class="share"><button type="button" class="edit" id="informe-back">Volver a la ficha</button></div></div><h1>'+esc(s.name)+'</h1><p class="empty">Aún no hay una evaluación guardada.</p></article>';
-  }
   return '<article class="informe"><div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Informe de inglés</span><div class="share"><a class="edit" id="send-wa" href="'+wa+'" target="_blank" rel="noopener">WhatsApp</a><button type="button" class="edit" id="send-mail">Email</button><button type="button" class="edit" id="informe-back">Volver a la ficha</button></div></div>'+
     '<h1>'+esc(s.name)+'</h1>'+
     '<p class="who">'+esc(placeLine)+'</p>'+
