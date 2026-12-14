@@ -2612,9 +2612,25 @@ function privateSavedInforme(s, evals) {
     (s.prom ? '<h2>Otra nota, otra escala</h2><div class="other">El promedio de sus materias en el curso es <b>'+esc(String(s.prom))+'</b>.</div>' : '')+
     '</article>';
 }
+function onePerDay(list) {
+  const rows = (list || []).slice().sort((a, b) => new Date(a.at) - new Date(b.at));
+  const out = [];
+  rows.forEach(function (r) {
+    const day = when(r.at, true);
+    const i = out.findIndex(function (x) { return when(x.at, true) === day; });
+    if (i < 0) { out.push(r); return; }
+    const prev = out[i];
+    const po = oralSumOf(prev);
+    const ro = oralSumOf(r);
+    if (po != null && ro != null && po !== ro) { out.push(r); return; }
+    if (ro != null) out[i] = r;
+  });
+  return out;
+}
 function informeView(s) {
   const kamukReport = project === 'kamuk';
-  const evals = ((project === 'privado' || (s && s.home === 'privado')) ? privateLib(s) : (library[s.name] || [])).slice().sort((a, b) => new Date(a.at) - new Date(b.at));
+  const rawEvals = ((project === 'privado' || (s && s.home === 'privado')) ? privateLib(s) : (library[s.name] || [])).slice().sort((a, b) => new Date(a.at) - new Date(b.at));
+  const evals = kamukReport ? rawEvals : onePerDay(rawEvals);
   const firstEv = evals[0] || null;
   const lastEv = evals.length ? evals[evals.length - 1] : null;
   const oralEvs = kamukReport ? [] : evals.filter(function (r) { return oralSumOf(r) != null; });
@@ -2712,7 +2728,7 @@ function informeView(s) {
   const finBlock = finFive
     ? '<h2>'+closeLong(s)+'</h2><p class="who">Evaluación final</p><div class="score"><b>'+finTotal+'</b><span>de 25<br>'+bandOfReport(finTotal)+'</span></div>'+bars(finFive, (n, v) => ahoraSay(n, v))+'<div class="sum">'+finFive.map(x => x[1]).join(' + ')+' = '+finTotal+'</div>'
     : '';
-  const originBlock = (!kamukReport && fromFive)
+  const originBlock = (!kamukReport && fromFive && oralEvs.length > 1)
     ? '<h2>De dónde viene</h2><p class="who">'+esc(fromLong)+'</p><div class="score"><b>'+start+'</b><span>de 25<br>'+bandOfReport(start)+'</span></div><p>Entró con '+start+' de 25.'+(iniNote ? ' '+esc(iniNote) : '')+'</p>'+startBlock+(iniNote ? '<div class="note"><b>Nota de inicio</b>'+esc(iniNote)+'</div>' : '')
     : '';
   const extraCards = kamukReport ? '' : evals.filter(function (r) { return r && r !== oralFirst && r !== oralLast && r.kind !== 'final' && r.scores && pesoOf(r.scores).pct != null; }).map(function (r) { return '<div class="sheet">'+savedEvalMarkup(r)+'</div>'; }).join('');
@@ -3935,12 +3951,7 @@ function when(iso, dateOnly) {
   return new Date(iso).toLocaleString('es-CR', opt);
 }
 function libraryHtml(s) {
-  let list = project === 'privado' ? privateLib(s) : mine();
-  if (project === 'privado') {
-    const oralDay = {};
-    list.forEach(function (r) { if (oralSumOf(r) != null) oralDay[when(r.at, true)] = true; });
-    list = list.filter(function (r) { return oralSumOf(r) != null || !oralDay[when(r.at, true)]; });
-  }
+  const list = project === 'privado' ? onePerDay(privateLib(s)) : mine();
   if (!list.length) return '<p class="empty">Aún no hay evaluaciones de '+esc(s.name)+'.</p>';
   return list.map(r => {
     const medicion = r.kind === 'medicion';
