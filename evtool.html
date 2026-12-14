@@ -187,8 +187,6 @@
   .doc { display: block; margin-top: 6px; color: var(--blue-d); font-size: 13px; }
   audio, video { width: 100%; margin-top: 8px; }
   video { max-height: 180px; background: #111; border-radius: 8px; }
-  .listen-dock { position: sticky; top: 0; z-index: 6; background: #fff; padding: 4px 0 10px; }
-  .listen-dock video { max-height: 240px; }
   .result { display: flex; gap: 18px; align-items: center; padding: 14px 16px; background: #FAF7FE; }
   .result b { font-size: 32px; font-variant-numeric: tabular-nums; color: var(--blue-d); }
   .result span { display: block; color: var(--muted); font-size: 13px; }
@@ -3956,9 +3954,8 @@ function render() {
   const vidSlot = ed.video || studentVideo(s);
   const vidPlayer = vidSlot && vidSlot.url ? '<span id="listen-video-slot" data-src="'+vidSlot.url+'"><video id="listen-video" controls playsinline src="'+vidSlot.url+'"></video></span>' : '';
   const audPlayer = ed.audio && ed.audio.url ? '<span id="listen-audio-slot" data-src="'+ed.audio.url+'"><audio id="listen-audio" controls src="'+ed.audio.url+'"></audio></span>' : '';
-  const listenDock = marking && (vidPlayer || audPlayer) ? '<div class="listen-dock">'+vidPlayer+audPlayer+'</div>' : '';
   const sheet = marking
-    ? '<div class="skin-sheet">'+listenDock+(ed.isFinal ? '<p class="final-flag">Evaluación final de '+esc(s.name)+'</p>' : '')+pruebaBar+skinGroups+kpiNote+'<h2 class="skin-sec">Comentario</h2><div class="obs-box" style="padding:0 0 16px"><textarea id="eval-note" placeholder="Comentario de esta evaluación">'+esc(ed.obs || '')+'</textarea></div>'+skinSave+'</div>'
+    ? '<div class="skin-sheet">'+(ed.isFinal ? '<p class="final-flag">Evaluación final de '+esc(s.name)+'</p>' : '')+pruebaBar+skinGroups+kpiNote+'<h2 class="skin-sec">Comentario</h2><div class="obs-box" style="padding:0 0 16px"><textarea id="eval-note" placeholder="Comentario de esta evaluación">'+esc(ed.obs || '')+'</textarea></div>'+skinSave+'</div>'
     : (privado ? '' : finalView(s));
   form.innerHTML = opened
     ? reportView(s, opened)
@@ -3984,8 +3981,8 @@ function render() {
     '';
   const filesPart =
     '<h2>PDF</h2><div class="slot"><b>Documentos</b>'+ (pdfs || 'Ningún PDF en el informe.') +'<label class="filebtn">Subir PDF<input id="pdf" type="file" accept="application/pdf" multiple></label></div>'+
-    '<h2>Audio</h2><div class="slot"><b>'+(ed.audio?esc(ed.audio.name):'Sin audio en el informe')+'</b>'+(marking ? '' : audPlayer)+'<label class="filebtn">Subir audio<input id="audio-file" type="file" accept="audio/*"></label></div>'+
-    '<h2>Video</h2><div class="slot"><b>'+(vidSlot?esc(vidSlot.name):'Sin video en el informe')+'</b>'+(marking ? '' : vidPlayer)+(ed.videoBusy?'<p class="mean" id="video-save">'+(ed.videoStep||'Guardando el video…')+'</p>':(vidSlot&&vidSlot.url?'<p class="mean">Guardado.</p>':(vidSlot&&vidSlot.fileId&&videoOpening?'<p class="mean">Cargando video…</p>':'')))+(vidSlot?'<button type="button" class="edit" id="drop-video">Borrar video</button>':'')+'<label class="filebtn">Subir video<input id="video-file" type="file" accept="video/*"></label></div>'+
+    '<h2>Audio</h2><div class="slot"><b>'+(ed.audio?esc(ed.audio.name):'Sin audio en el informe')+'</b>'+audPlayer+'<label class="filebtn">Subir audio<input id="audio-file" type="file" accept="audio/*"></label></div>'+
+    '<h2>Video</h2><div class="slot"><b>'+(vidSlot?esc(vidSlot.name):'Sin video en el informe')+'</b>'+vidPlayer+(ed.videoBusy?'<p class="mean" id="video-save">'+(ed.videoStep||'Guardando el video…')+'</p>':(vidSlot&&vidSlot.url?'<p class="mean">Guardado.</p>':(vidSlot&&vidSlot.fileId&&videoOpening?'<p class="mean">Cargando video…</p>':'')))+(vidSlot?'<button type="button" class="edit" id="drop-video">Borrar video</button>':'')+'<label class="filebtn">Subir video<input id="video-file" type="file" accept="video/*"></label></div>'+
     ((ed.pdfs||[]).some(f => f.fileId) || (ed.audio && ed.audio.fileId) ? '<p class="mean">Guardado.</p>' : '');
   { const fc = form.querySelector('.ficha'); if (fc && !opened && viewMode === 'eval' && !informeOn && s.out !== '2026-07-20') fc.insertAdjacentHTML('afterend', '<section class="ficha-side"><div>'+obsPart+'</div><div>'+filesPart+'</div></section>'); }
   bindFiles();
