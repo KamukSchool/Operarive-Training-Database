@@ -2627,6 +2627,50 @@ function onePerDay(list) {
   });
   return out;
 }
+function danielaPesoBlock(s) {
+  if (!s || operativeKey(s.name) !== 'daniela azofeifa') return '';
+  const rows = privateLib(s).filter(function (r) { return r && r.scores && pesoOf(r.scores).pct != null; });
+  rows.sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
+  const rec = rows.length ? rows[rows.length - 1] : null;
+  if (!rec) return '';
+  const w = pesoOf(rec.scores);
+  const pct = (Math.round(w.pct * 10) / 10).toFixed(1);
+  const missing = w.need - w.have;
+  const lead = 'El '+pct+'% de la lista es el peso de lo marcado'+(rec.at ? ' el '+when(rec.at, true) : '')+'. No es el oral. El oral es la suma de las cinco notas de 1 a 5. El porcentaje es otra cuenta: cada línea marcada se divide por su máximo y se promedian solo esas. Exposición y operativo van sobre 8. El oral va sobre 5. Entran '+w.have+' de '+w.need+'.'+(missing ? ' Las '+missing+' sin marca no reciben número y no mueven este porcentaje.' : '');
+  function linesOf(list, emptySay) {
+    return list.map(function (c) {
+      const row = w.rows.find(function (x) { return x.id === c.id; });
+      const nota = row ? row.n+'/'+row.max : 'Sin marca';
+      const entra = row ? (Math.round(row.part * 1000) / 10).toFixed(1)+'%' : 'No entra';
+      const say = row ? row.say : emptySay;
+      return '<tr><td>'+esc(c.name)+'</td><td>'+esc(nota)+'</td><td>'+esc(entra)+'</td><td>'+esc(say)+'</td></tr>';
+    }).join('');
+  }
+  const expo = criteria.filter(function (c) { return w.rows.some(function (row) { return row.id === c.id; }); });
+  const oral = kpis.filter(function (c) { return w.rows.some(function (row) { return row.id === c.id; }); });
+  const head = '<tr><th>Línea</th><th>Nota</th><th>Entra como</th><th>Qué significa</th></tr>';
+  const oralSum = oralSumOf(rec);
+  const judged = marcoDe(Object.assign({}, s, { close: oralSum != null ? oralSum : s.close, nums: s.nums || {} }), rec.scores || {});
+  const sc = rec.scores || {};
+  const talk = ['pron', 'ent', 'seg', 'del', 'pal', 'link'].some(function (id) { return sc[id] != null; });
+  const compRows = [];
+  if ((talk || oralSum != null) && judged.hablar.row) compRows.push(judged.hablar && ['Hablar', judged.hablar]);
+  if (sc.arg != null) {
+    compRows.push(['Opinar', judged.opinar]);
+    compRows.push(['Defender', judged.defender]);
+  }
+  if (judged.escribir && judged.escribir.row) compRows.push(['Escribir', judged.escribir]);
+  const compTable = compRows.filter(Boolean).map(function (pair) {
+    const level = pair[1].row;
+    const line = level ? marcoLine(level, pair[0] === 'Hablar' ? 2 : pair[0] === 'Opinar' ? 3 : pair[0] === 'Defender' ? 4 : 5) : '';
+    return '<tr><td>'+esc(pair[0])+'</td><td><b>'+esc(level || '—')+'</b></td><td>'+esc(pair[1].how || '')+(line ? ' '+esc(line) : '')+'</td></tr>';
+  }).join('');
+  return '<h2>El '+pct+'%</h2><p>'+esc(lead)+'</p>'+
+    (expo.length ? '<h2>Exposición</h2><table>'+head+linesOf(expo, '')+'</table>' : '')+
+    '<h2>Competencias</h2><table><tr><th>Competencia</th><th>Nota</th><th>Entra como</th><th>Qué significa</th></tr>'+linesOf(WORK, 'Sin marca. Esta competencia no entra en el '+pct+'%.')+'</table>'+
+    (compTable ? '<table><tr><th>Competencia</th><th>Nivel</th><th>Qué significa</th></tr>'+compTable+'</table>' : '')+
+    (oral.length ? '<h2>Oral en este porcentaje</h2><table>'+head+linesOf(oral, '')+'</table>' : '');
+}
 function informeView(s) {
   const kamukReport = project === 'kamuk';
   const rawEvals = ((project === 'privado' || (s && s.home === 'privado')) ? privateLib(s) : (library[s.name] || [])).slice().sort((a, b) => new Date(a.at) - new Date(b.at));
@@ -2765,7 +2809,7 @@ function informeView(s) {
     savedEvalCards(s)+
     extraCards+
     (kamukReport ? '<h2>Los cuatro meses</h2>'+timeline : (evals.length ? '<h2>'+esc(!lastEv || lastEv === firstEv ? (firstEv ? when(firstEv.at, true) : '') : when(firstEv.at, true)+' al '+when(lastEv.at, true))+'</h2>'+timeline : ''))+
-    '<h2>Otra nota, otra escala</h2><div class="other">El promedio de sus materias en el curso es <b>'+(s.prom || '—')+'</b>. Esa cifra no es el '+close+'. El '+close+' de 25 es solo el inglés hablado de esta prueba.</div>'+
+    (operativeKey(s.name) === 'daniela azofeifa' ? danielaPesoBlock(s) : '<h2>Otra nota, otra escala</h2><div class="other">El promedio de sus materias en el curso es <b>'+(s.prom || '—')+'</b>. Esa cifra no es el '+close+'. El '+close+' de 25 es solo el inglés hablado de esta prueba.</div>')+
     vidHtml+
     '<p>'+esc((function () {
       if (kamukReport || operativeKey(s.name) !== 'daniela azofeifa') return queSignifica(shown);
