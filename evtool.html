@@ -3704,14 +3704,6 @@ function render() {
     return;
   }
   const s = students[current];
-  if (privado) {
-    tab = 'eval';
-    viewMode = 'eval';
-    const openedPriv = privateLib(s).find(function (r) { return r && r.id === openId; });
-    form.innerHTML = openedPriv ? reportView(s, openedPriv) : (informeOn ? informeView(s) : privateTool(s));
-    putHold();
-    return;
-  }
   if (s.out === '2026-07-20') tab = 'eval';
   const ed = edits[current];
   const vals = marked();
@@ -3723,18 +3715,22 @@ function render() {
   const kpiVals = kpis.map(c => ed.scores[c.id]).filter(v => v != null);
   const kpiSum = kpiVals.reduce((a, b) => a + b, 0);
   const kpiBox = '<div><b>'+(kpiVals.length === 5 ? kpiSum : (kpiVals.length ? kpiSum : s.close))+'</b><span>'+(kpiVals.length===5 ? kpiSum+'/25 · '+band(kpiSum) : (kpiVals.length ? 'KPI · '+kpiVals.length+' de 5' : 'Oral evaluado'+(s.close!==s.start ? ' · '+s.start+' → '+s.close : '')+'/25'))+'</span></div>';
-  const opened = mine().find(r => r.id === openId);
+  const opened = (privado ? privateLib(s) : mine()).find(r => r.id === openId);
   const pane = panel(s);
   const marking = ed.fresh || ed.editingId;
-  const finalRep = mine().find(r => r.kind === 'final');
+  const finalRep = (privado ? privateLib(s) : mine()).find(r => r.kind === 'final');
   const wins = '<div class="win"><button type="button" data-win="eval"'+(viewMode==='eval'?' class="on"':'')+'>Evaluación</button><button type="button" data-win="glos"'+(viewMode==='glos'?' class="on"':'')+'>Criterios de evaluación</button><button type="button" data-win="comp"'+(viewMode==='comp'?' class="on"':'')+'>Competencias</button></div>';
   const actions = '';
   const pruebaBar = '<div class="prueba">'+PRUEBAS.map(name => '<button type="button" data-prueba="'+esc(name)+'"'+(ed.prueba===name?' class="on"':'')+'>'+esc(name)+'</button>').join('')+'</div>'+(needPrueba && !ed.prueba ? '<p class="mean wait" style="padding:0 16px">Elige la prueba.</p>' : '');
   const camOn = peopleTracksOk(peopleCam);
-  const camBlock = '<h2>Cámara y micrófono</h2><video id="people-cam" autoplay playsinline muted></video><p class="who" id="people-cam-note">'+(peopleRec && peopleRec.state==='recording' ? 'Grabando con cámara y micrófono.' : (camOn ? 'Cámara y micrófono activos.' : 'Conecta la cámara y el micrófono. Los dos tienen que estar activos.'))+'</p><button type="button" class="gen" id="people-rec">'+(peopleRec && peopleRec.state==='recording' ? 'Detener' : 'Grabar')+'</button>'+(needCam && !camOn ? '<p class="mean wait" id="need-cam">Para guardar esta evaluación conecta la cámara y el micrófono.</p>' : '');
+  const camBlock = privado ? '' : '<h2>Cámara y micrófono</h2><video id="people-cam" autoplay playsinline muted></video><p class="who" id="people-cam-note">'+(peopleRec && peopleRec.state==='recording' ? 'Grabando con cámara y micrófono.' : (camOn ? 'Cámara y micrófono activos.' : 'Conecta la cámara y el micrófono. Los dos tienen que estar activos.'))+'</p><button type="button" class="gen" id="people-rec">'+(peopleRec && peopleRec.state==='recording' ? 'Detener' : 'Grabar')+'</button>'+(needCam && !camOn ? '<p class="mean wait" id="need-cam">Para guardar esta evaluación conecta la cámara y el micrófono.</p>' : '');
+  const skinGroups = privado
+    ? skinGroup('Exposición · 1 a 8', criteria, 8)+skinGroup('Operativo · 1 a 8', WORK, 8)+skinGroup('KPI del oral · 1 a 5', kpis, 5)
+    : skinGroup('Exposición · 1 a 8', criteria, 8)+skinGroup('KPI del oral · 1 a 5', kpis, 5);
+  const skinSave = skinBar(privado ? [criteria, WORK, kpis] : [criteria, kpis], savedMark ? 'Evaluación guardada' : (ed.isFinal ? 'Guardar evaluación final' : 'Guardar medición'));
   const sheet = marking
-    ? '<div class="skin-sheet">'+(ed.isFinal ? '<p class="final-flag">Evaluación final de '+esc(s.name)+'</p>' : '')+pruebaBar+skinGroup('Exposición · 1 a 8', criteria, 8)+skinGroup('KPI del oral · 1 a 5', kpis, 5)+kpiNote+'<h2 class="skin-sec">Comentario</h2><div class="obs-box" style="padding:0 0 16px"><textarea id="eval-note" placeholder="Comentario de esta evaluación">'+esc(ed.obs || '')+'</textarea></div>'+skinBar([criteria, kpis], savedMark ? 'Evaluación guardada' : (ed.isFinal ? 'Guardar evaluación final' : 'Guardar medición'))+'</div>'
-    : finalView(s);
+    ? '<div class="skin-sheet">'+(ed.isFinal ? '<p class="final-flag">Evaluación final de '+esc(s.name)+'</p>' : '')+pruebaBar+skinGroups+kpiNote+'<h2 class="skin-sec">Comentario</h2><div class="obs-box" style="padding:0 0 16px"><textarea id="eval-note" placeholder="Comentario de esta evaluación">'+esc(ed.obs || '')+'</textarea></div>'+skinSave+'</div>'
+    : (privado ? '' : finalView(s));
   form.innerHTML = opened
     ? reportView(s, opened)
     : viewMode === 'glos'
@@ -3747,7 +3743,7 @@ function render() {
     wins+
     fichaHtml(s)+
     '<div class="tabs"><button type="button" data-tab="eval"'+(tab==='eval'?' class="on"':'')+'>Evaluaciones</button>'+(s.out === '2026-07-20' ? '' : '<button type="button" data-tab="asig"'+(tab==='asig'?' class="on"':'')+'>Asignaciones</button><button type="button" data-tab="proy"'+(tab==='proy'?' class="on"':'')+'>Proyecto</button>')+'</div>'+
-    (tab==='eval' ? '<div class="eval-block"><h2>Evaluaciones</h2><div class="lib">'+libraryHtml(s)+'</div>'+finalView(s)+(marking ? camBlock : '')+'<div class="eval-actions">'+(s.out === '2026-07-20' ? '' : (finalRep ? '<span class="final-done">Evaluación final cerrada · '+esc(when(finalRep.at))+'</span>' : '<button type="button" class="edit" id="new">Nueva evaluación</button>'+(marking ? '' : '<button type="button" class="gen" id="final-open">Generar evaluación final</button>'))+actions)+'</div>'+(marking && needPrueba && !ed.prueba ? '<p class="mean wait" id="need-prueba">Elige la prueba. Si no, no se guarda y el formulario sigue abierto.</p>' : '')+(marking && ed.isFinal && needFive ? '<p class="mean wait" id="need-five">Para guardar la evaluación final marca los cinco KPI del oral, de 1 a 5.</p>' : '')+(savedMark && !marking ? '<p class="mean" id="save-state">Guardando…</p>' : '')+(marking ? sheet : '')+'</div>' : '')+
+    (tab==='eval' ? '<div class="eval-block"><h2>Evaluaciones</h2><div class="lib">'+libraryHtml(s)+'</div>'+(privado ? '' : finalView(s))+(marking ? camBlock : '')+'<div class="eval-actions">'+(s.out === '2026-07-20' ? '' : (finalRep ? '<span class="final-done">Evaluación final cerrada · '+esc(when(finalRep.at))+'</span>' : '<button type="button" class="edit" id="new">Nueva evaluación</button>'+(marking ? '' : '<button type="button" class="gen" id="final-open">Generar evaluación final</button>'))+actions)+'</div>'+(marking && needPrueba && !ed.prueba ? '<p class="mean wait" id="need-prueba">Elige la prueba. Si no, no se guarda y el formulario sigue abierto.</p>' : '')+(marking && ed.isFinal && needFive ? '<p class="mean wait" id="need-five">Para guardar la evaluación final marca los cinco KPI del oral, de 1 a 5.</p>' : '')+(savedMark && !marking ? '<p class="mean" id="save-state">Guardando…</p>' : '')+(marking ? sheet : '')+'</div>' : '')+
     (tab==='asig' ? (s.out === '2026-07-20' ? '<p class="empty">Sin asignaciones.</p>' : '<div class="panel"><table><tr><th>Asignación</th><th>Nota</th><th>Observación</th></tr>'+assignments(s)+'</table></div>') : '')+
     (tab==='proy' ? proyectoHtml(s) : '');
 
@@ -3765,7 +3761,7 @@ function render() {
     ((ed.pdfs||[]).some(f => f.fileId) || (ed.audio && ed.audio.fileId) ? '<p class="mean">Guardado.</p>' : '');
   { const fc = form.querySelector('.ficha'); if (fc && !opened && viewMode === 'eval' && !informeOn && s.out !== '2026-07-20') fc.insertAdjacentHTML('afterend', '<section class="ficha-side"><div>'+obsPart+'</div><div>'+filesPart+'</div></section>'); }
   bindFiles();
-  if (marking) bindPeopleCam();
+  if (marking && project !== 'privado') bindPeopleCam();
   else if (!peopleOn && !(peopleRec && peopleRec.state === 'recording')) stopPeopleCam();
   const gq = document.getElementById('gq');
   if (gq) gq.addEventListener('input', () => {
@@ -3939,15 +3935,20 @@ function when(iso, dateOnly) {
   return new Date(iso).toLocaleString('es-CR', opt);
 }
 function libraryHtml(s) {
-  const list = project === 'privado' ? privateLib(s) : mine();
+  let list = project === 'privado' ? privateLib(s) : mine();
+  if (project === 'privado') {
+    const oralDay = {};
+    list.forEach(function (r) { if (oralSumOf(r) != null) oralDay[when(r.at, true)] = true; });
+    list = list.filter(function (r) { return oralSumOf(r) != null || !oralDay[when(r.at, true)]; });
+  }
   if (!list.length) return '<p class="empty">Aún no hay evaluaciones de '+esc(s.name)+'.</p>';
   return list.map(r => {
     const medicion = r.kind === 'medicion';
     const avance = r.kind === 'avance' || r.kind === 'guardado';
     const oral = oralSumOf(r);
     if (r.kind === 'final') return '<button type="button" class="stu'+(r.id===openId?' on':'')+'" data-rep="'+r.id+'"><b>'+esc('Evaluación final · '+when(r.at))+'</b><em>'+esc(oral != null ? 'Cierre · '+oral+' / 25 · '+bandOfOral(oral) : 'Cierre')+'</em></button>';
-    const title = medicion ? 'Medición · '+when(r.at, true) : oral != null ? (project === 'kamuk' ? 'Medición · 9 nov 2026' : 'Medición · '+when(r.at, true)) : avance ? 'Evaluación · ilustra el avance · '+when(r.at) : (r.prueba ? r.prueba+' · ' : '')+when(r.at);
-    const sub = medicion ? ('Inicio · entra en las notas · '+r.total+' / 25') : oral != null ? ('Dónde está · '+oral+' / 25') : avance ? ((project === 'kamuk' ? 'Ilustra el avance del 9 de noviembre.' : 'Ilustra el avance · '+when(r.at, true)+'.')+(r.mean==null?'':' · '+r.mean+' / 8')) : (r.mean==null?'Sin marcas de 1 a 8':r.mean+' / 8');
+    const title = medicion ? 'Medición · '+when(r.at, true) : oral != null ? (project === 'kamuk' ? 'Medición · 9 nov 2026' : 'Medición · '+when(r.at, true)) : avance ? (project === 'kamuk' ? 'Evaluación · ilustra el avance · '+when(r.at) : 'Medición · '+when(r.at, true)) : (r.prueba ? r.prueba+' · ' : '')+when(r.at);
+    const sub = medicion ? ('Inicio · entra en las notas · '+r.total+' / 25') : oral != null ? ('Dónde está · '+oral+' / 25') : avance ? (project === 'kamuk' ? 'Ilustra el avance del 9 de noviembre.' : (r.mean==null ? when(r.at, true) : when(r.at, true)+' · '+r.mean+' / 8')) : (r.mean==null?'Sin marcas de 1 a 8':r.mean+' / 8');
     return '<button type="button" class="stu'+(r.id===openId?' on':'')+'" data-rep="'+r.id+'"><b>'+esc(title)+'</b><em>'+esc(sub)+'</em></button>';
   }).join('');
 }
