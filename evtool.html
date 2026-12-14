@@ -1467,7 +1467,17 @@ function hydrateKamuk() {
         persistKamuk('EVTOOL-SHEET', sheets);
       }
     }
+    dropDanielaEvalOnce();
   });
+}
+function dropDanielaEvalOnce() {
+  const name = Object.keys(library).find(function (n) { return operativeKey(n) === 'daniela azofeifa'; });
+  if (!name || !library[name]) return;
+  const gone = { '1797189899058': 1, '1797184047438': 1 };
+  const next = library[name].filter(function (r) { return !(r && gone[r.id]); });
+  if (next.length === library[name].length) return;
+  library[name] = next;
+  saveLib();
 }
 const edits = students.map(s => ({
   scores: blankScores(),
@@ -3808,7 +3818,7 @@ function render() {
   const pdfs = ed.pdfs.map(f => f.url ? '<a class="doc" href="'+f.url+'" target="_blank" rel="noopener">'+esc(f.name)+'</a>' : esc(f.name)).join('');
   const obsPart =
     '<h2>Observación</h2><div class="obs-box"><textarea id="obs" placeholder="Escribe una observación">'+esc(ed.draft || '')+'</textarea><button type="button" class="edit" id="send-obs">Guardar</button>'+(function () { const msgs = obsMessages(s); return msgs.length ? '<div class="msgs'+(msgs.length > 1 ? ' scroll' : '')+'">'+msgs.map(m => '<p class="msg"><b>'+esc(obsWhen(m.at))+'</b> '+esc(obsText(m))+'</p>').join('')+'</div>' : ''; })()+'</div>'+
-    (s.note ? '<h2>Nota</h2><p class="obs">'+esc(s.note)+'</p>' : '')+
+    (function () { const note = String(s.note || '').trim(); if (!note) return ''; if (obsMessages(s).some(function (m) { return obsText(m).trim() === note; })) return ''; return '<h2>Nota</h2><p class="obs">'+esc(s.note)+'</p>'; })()+
     '';
   const vidSlot = ed.video || studentVideo(s);
   const filesPart =
