@@ -2931,7 +2931,7 @@ function informeView(s) {
     '</article>';
 }
 function groupCohortRows() {
-  return students.filter(s => s.home !== 'privado').map(s => {
+  return students.filter(s => homeOf(s) === 'kamuk').map(s => {
     const close = Number(s.close);
     const start = Number(s.start);
     const media = fiveForMedia(s);
@@ -3136,7 +3136,7 @@ function executiveReportView() {
   const puntos = (gain === '1' || gain === '-1') ? 'punto' : 'puntos';
   const days = [];
   let cierreMonth = null;
-  students.filter(s => s.home !== 'privado').forEach(s => {
+  students.filter(s => homeOf(s) === 'kamuk').forEach(s => {
     const fin = finalRecord(s);
     if (!fin) return;
     const d = closeDate(s);
@@ -3211,7 +3211,7 @@ function groupBandBlocks(rows, anyFinal) {
 }
 function groupView() {
   const rows = groupCohortRows();
-  const anyFinal = students.some(s => s.home !== 'privado' && finalRecord(s));
+  const anyFinal = students.some(s => homeOf(s) === 'kamuk' && finalRecord(s));
   const order = ['A1', 'A2', 'B1', 'B2'];
   const range = { A1: 'Hasta 10', A2: 'De 11 a 15', B1: 'De 16 a 20', B2: 'De 21 a 25' };
   const counts = order.map(name => rows.filter(r => r.band === name || (name === 'B2' && (r.band === 'B2+' || r.band === 'C1'))).length);
@@ -5280,8 +5280,82 @@ function ensureDaniela() {
     prueba: ''
   });
 }
+function ensurePrivateRoster() {
+  const rows = [
+    ['Alejandro Cárdenas Moreno', 'KAM-T11111-ALCA-03', 'AC-KAM-580'],
+    ['Alejandro Crespo Coto', 'KAM-T11111-ALCR-05', 'AC-KAM-400'],
+    ['Alejandro Gu Cen Erick', 'KAM-T11111-ALGU-09', 'AG-KAM-752'],
+    ['Alicia Sasserath Casasa', 'KAM-T11113-ALSA-18', 'AS-KAM-761'],
+    ['Alonso Cordero Mora Daniel', 'KAM-T11111-ALCO-04', 'AC-KAM-414'],
+    ['Amanda Meza Achi', 'KAM-T11112-AMME-07', 'AM-KAM-941'],
+    ['Antonio Méndez Loaiza Diego', 'KAM-T11111-ANME-11', 'AM-KAM-881'],
+    ['Arianna Salazar Garro', 'KAM-T11113-ARSA-16', 'AS-KAM-971'],
+    ['Cecilia Montero Gutiérrez María', 'KAM-T11112-CEMO-08', 'CM-KAM-905'],
+    ['Charlotte Ureña Arey', 'KAM-T11111-CHUR-19', 'CU-KAM-145'],
+    ['Colette Rodríguez Lázaro Amanda', 'KAM-T11112-CORO-12', 'CR-KAM-392'],
+    ['Daniel Reyes Velásquez José', 'KAM-T11111-DARE-13', 'DR-KAM-724'],
+    ['David Alvarado Pizarro', 'KAM-T11111-DAAL-02', 'DA-KAM-930'],
+    ['David Duran Chavarria', 'KAM-T11111-DADU-06', 'DD-KAM-356'],
+    ['Eduardo Porras Chacón Jorge', 'KAM-T11112-EDPO-10', 'EP-KAM-771'],
+    ['Elena Barrantes McLane', 'KAM-T11113-ELBA-03', 'EB-KAM-300'],
+    ['Elena Garro Porras', 'KAM-T11113-ELGA-08', 'EG-KAM-220'],
+    ['Elián Alvarado Solano', 'KAM-T11112-ELAL-02', 'EA-KAM-667'],
+    ['Emilia Soto Huezo', 'KAM-T11112-EMSO-13', 'ES-KAM-795'],
+    ['Emiliano Acuña Zúñiga', 'KAM-T11111-EMAC-01', 'EA-KAM-992']
+  ];
+  rows.forEach(function (row) {
+    const name = row[0];
+    if (students.some(function (s) { return operativeKey(s.name) === operativeKey(name); })) return;
+    students.push({
+      name: name,
+      section: '',
+      company: '',
+      qaLabel: '',
+      ideas: null,
+      estructura: null,
+      recuperacion: null,
+      resolucion: null,
+      respuesta: null,
+      total: null,
+      start: null,
+      close: null,
+      prom: '',
+      nums: {},
+      gain: '',
+      note: '',
+      status: 'Activo',
+      mission: '',
+      vision: '',
+      why: '',
+      kamukId: row[2],
+      phone: '',
+      contact: '',
+      colegio: '',
+      leadTrainer: 'Robert Grego',
+      sample: true,
+      home: 'privado',
+      added: true,
+      fichaSaved: true,
+      addedId: row[1]
+    });
+    edits.push({
+      scores: blankScores(),
+      obs: '',
+      draft: '',
+      startScore: null,
+      startNote: '',
+      pdfs: [],
+      audio: null,
+      video: null,
+      editingId: null,
+      fresh: false,
+      prueba: ''
+    });
+  });
+}
 installFichas();
 ensureDaniela();
+ensurePrivateRoster();
 loadProjects();
 applyMoves();
 applyFinalDates();
