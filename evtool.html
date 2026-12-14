@@ -908,6 +908,99 @@ function ahoraSay(name, value) {
   const n = Number(value);
   return list && n >= 1 && n <= 5 ? list[n - 1] : '';
 }
+function teacherOf(s) {
+  const n = operativeKey(s && s.name);
+  return n === 'daniela azofeifa' || n === 'adriana hernandez' || n === 'adirna hernandez' || n === 'adriana azofeifa';
+}
+function teacherName(s) {
+  const n = operativeKey(s && s.name);
+  if (n === 'daniela azofeifa') return 'Daniela Azofeifa';
+  if (n === 'adriana hernandez' || n === 'adirna hernandez') return 'Adriana Hernández';
+  if (n === 'adriana azofeifa') return 'Adriana Azofeifa';
+  return (s && s.name) || '';
+}
+function canonTeacherNames() {
+  students.forEach(function (s) {
+    if (!teacherOf(s)) return;
+    const show = teacherName(s);
+    if (show && s.name !== show) s.name = show;
+    if (!s.role) s.role = 'Profesora de preescolar';
+  });
+}
+const TEACHER_SAY = {
+  Ideas: [
+    'La producción se limita a una idea aislada. La instrucción no se sostiene.',
+    'Formula una idea simple y no la desarrolla.',
+    'Formula varias ideas básicas, suficientes para una consigna corta.',
+    'Desarrolla varias ideas y sostiene el tema de la clase.',
+    'Desarrolla las ideas con ejemplo y cierra la explicación.'
+  ],
+  Estructura: [
+    'Las ideas quedan desconectadas.',
+    'El orden es débil y la instrucción se desarma.',
+    'La secuencia es funcional para una parte de la actividad.',
+    'La secuencia es clara. El conector todavía no entra solo.',
+    'La estructura es lógica y el conector entra en la instrucción.'
+  ],
+  Recuperación: [
+    'Si pierde la palabra, el turno se detiene.',
+    'Retoma muy poco. El silencio ocupa el turno.',
+    'Retoma con apoyo. Sin apoyo, la idea no continúa.',
+    'Retoma sola. La pausa se nota y la idea baja.',
+    'Reformula y recupera la palabra dentro del turno.'
+  ],
+  Resolución: [
+    'No ofrece una salida a la situación de clase.',
+    'La salida es muy limitada y no la explica.',
+    'La salida funciona, sin explicación suficiente.',
+    'Propone una salida. La explicación queda corta.',
+    'Analiza, propone y justifica la salida.'
+  ],
+  Respuesta: [
+    'El turno se corta en silencios largos.',
+    'La respuesta sale con dificultad marcada.',
+    'La respuesta es funcional y el turno no se alarga.',
+    'Responde con rapidez. Bajo presión, el turno se acorta.',
+    'Responde de inmediato y sostiene la interacción.'
+  ]
+};
+function teacherSay(name, value) {
+  const list = TEACHER_SAY[name];
+  const n = Number(value);
+  return list && n >= 1 && n <= 5 ? list[n - 1] : '';
+}
+function teacherBandText(band) {
+  return ({
+    A1: 'En el aula, el inglés alcanza para consignas muy cortas.',
+    A2: 'En el aula, sostiene instrucciones cortas y el turno se entiende.',
+    B1: 'En el aula, explica una actividad completa sin apoyo en cada frase.',
+    B2: 'En el aula, sostiene el detalle de la instrucción y la respuesta.'
+  })[band] || '';
+}
+function teacherLead(s, start, close, bandNow) {
+  const name = teacherName(s);
+  const oral = (typeof close === 'number' && !isNaN(close))
+    ? ' El oral de esta medición es ' + close + ' de 25, banda ' + bandNow + '.'
+    : '';
+  const prev = (typeof start === 'number' && !isNaN(start) && start !== close)
+    ? ' La medición previa quedó en ' + start + ' de 25.'
+    : '';
+  return name + ' es profesora de preescolar. El informe describe el inglés con el que puede instruir, preguntar y sostener la clase. La escala es la misma del resto de las mediciones.' + oral + prev;
+}
+function teacherAnalisis(bandNow, goBand) {
+  return 'La banda ' + bandNow + ' marca el inglés disponible hoy para instruir. El siguiente tramo de la misma escala es ' + goBand + '.';
+}
+function teacherMove(start, close, bandNow) {
+  if (start == null || isNaN(Number(start)) || Number(start) === Number(close)) {
+    return 'Esta medición registra ' + close + ' de 25. La banda es ' + bandNow + '.';
+  }
+  return 'La medición pasa de ' + start + ' a ' + close + ' de 25. La banda actual es ' + bandNow + '.';
+}
+function teacherNote(s) {
+  const msgs = s ? obsMessages(s) : [];
+  if (msgs.length) return obsText(msgs[msgs.length - 1]);
+  return String((s && s.note) || '').trim();
+}
 function sayForStored(s, name, value) {
   return recordedFives(s).closeFive ? ahoraSay(name, value) : inicioSay(name, value);
 }
@@ -1097,7 +1190,13 @@ function obsWhen(iso) {
 }
 function obsMessages(s) {
   const list = [];
-  (sentObs[s.name] || []).forEach(item => { if (obsText(item)) list.push(item); });
+  let rows = (s && sentObs[s.name]) || [];
+  if ((!rows || !rows.length) && s && teacherOf(s)) {
+    const key = operativeKey(s.name);
+    const hit = Object.keys(sentObs).find(function (n) { return operativeKey(n) === key; });
+    if (hit) rows = sentObs[hit] || [];
+  }
+  (rows || []).forEach(item => { if (obsText(item)) list.push(item); });
   return list;
 }
 function saveSent() {
@@ -1684,7 +1783,12 @@ function touchSheet() {
 }
 function applySheets() {
   students.forEach(function (s, i) {
-    const bag = sheets[s.name];
+    let bag = sheets[s.name];
+    if (!bag && teacherOf(s)) {
+      const key = operativeKey(s.name);
+      const hit = Object.keys(sheets).find(function (n) { return operativeKey(n) === key; });
+      if (hit) bag = sheets[hit];
+    }
     if (!bag) return;
     const ed = edits[i];
     ed.scores = Object.assign(blankScores(), bag.scores || {});
@@ -1760,6 +1864,11 @@ function allProjects() {
 function homeOf(s) {
   if (!s) return 'kamuk';
   if (homeMoves[s.name]) return homeMoves[s.name];
+  if (teacherOf(s)) {
+    const key = operativeKey(s.name);
+    const hit = Object.keys(homeMoves).find(function (n) { return operativeKey(n) === key; });
+    if (hit) return homeMoves[hit];
+  }
   if (s.home === 'privado' || s.home === 'muni') return s.home;
   if (s.home && extraProjects.some(function (p) { return p.id === s.home; })) return s.home;
   if (s.added && s.home) return s.home;
@@ -1778,7 +1887,12 @@ function loadProjects() {
 }
 function applyMoves() {
   students.forEach(function (s) {
-    if (s && homeMoves[s.name]) s.home = homeMoves[s.name];
+    if (!s) return;
+    if (homeMoves[s.name]) { s.home = homeMoves[s.name]; return; }
+    if (!teacherOf(s)) return;
+    const key = operativeKey(s.name);
+    const hit = Object.keys(homeMoves).find(function (n) { return operativeKey(n) === key; });
+    if (hit) s.home = homeMoves[hit];
   });
 }
 function saveProjects() {
@@ -2027,11 +2141,12 @@ function oralNow(s) {
   if (!five) return Number(s.close);
   return five.reduce((a, x) => a + Number(x[1]), 0);
 }
-function savedEvalMarkup(r) {
+function savedEvalMarkup(r, pro) {
   const scores = r.scores || {};
+  const sayKpi = pro ? teacherSay : ahoraSay;
   const expo = criteria.filter(c => scores[c.id] != null).map(c => explainRow(c.name, scores[c.id]+'. '+(c.levels[scores[c.id] - 1] || ''))).join('');
   const work = WORK.filter(c => scores[c.id] != null).map(c => explainRow(c.name, scores[c.id]+'. '+(levelText(c, scores[c.id]) || ''))).join('');
-  const kpi = kpis.filter(c => scores[c.id] != null).map(c => explainRow(c.name, scores[c.id]+'. '+ahoraSay(c.name, scores[c.id]))).join('');
+  const kpi = kpis.filter(c => scores[c.id] != null).map(c => explainRow(c.name, scores[c.id]+'. '+sayKpi(c.name, scores[c.id]))).join('');
   const nums = kpis.map(c => scores[c.id]).filter(v => v != null);
   const total = nums.length === 5 ? nums.reduce((a, b) => a + Number(b), 0) : null;
   const title = 'Evaluación'+(r.prueba ? ' · '+r.prueba : '')+(total != null ? ' · '+total+'/25' : '')+' · '+when(r.at, true);
@@ -2416,26 +2531,29 @@ function compBox(first, bandNow, bandNext) {
 }
 function informeText(s) {
   if (project !== 'kamuk') {
-    const evals = (library[s.name] || []).slice().sort((a, b) => new Date(a.at) - new Date(b.at));
+    const evals = (teacherOf(s) ? privateLib(s) : (library[s.name] || [])).slice().sort((a, b) => new Date(a.at) - new Date(b.at));
     const firstEv = evals[0] || null;
     const lastEv = evals.length ? evals[evals.length - 1] : null;
     const start = firstEv && oralSumOf(firstEv) != null ? oralSumOf(firstEv) : Number(s.start);
     const close = lastEv && oralSumOf(lastEv) != null ? oralSumOf(lastEv) : Number(s.close);
     const atTop = close >= 25;
     const toward = projectOral(start, close, s);
-    const place = project === 'muni' ? 'Municipalidad COR' : 'Estudiante privado';
+    const teacher = teacherOf(s);
+    const place = project === 'muni' ? 'Municipalidad COR' : (teacher ? 'Profesora de preescolar' : 'Estudiante privado');
     const fromWhen = firstEv ? when(firstEv.at, true) : '—';
     const nowWhen = lastEv ? when(lastEv.at, true) : '—';
+    const shown = Object.assign({}, s, { start: start, close: close });
+    const closeLine = teacher ? (teacherNote(s) || teacherLead(s, start, close, bandOfReport(close))) : movimiento(shown);
     return [
       'EVTOOL · Informe de inglés',
-      s.name,
+      teacher ? teacherName(s) : s.name,
       place + (firstEv ? ' · ' + fromWhen + (lastEv && lastEv !== firstEv ? ' al ' + nowWhen : '') : ''),
       '',
       'De dónde viene: ' + bandOfOral(start) + ' · ' + start + ' de 25 · ' + fromWhen,
       'Dónde está: ' + bandOfOral(close) + ' · ' + close + ' de 25 · ' + nowWhen,
       'Para dónde va: ' + destinationBand(close, toward) + ' · el siguiente paso',
       '',
-      movimiento(Object.assign({}, s, { start: start, close: close }))
+      closeLine
     ].join('\n');
   }
   const start = Number(s.start);
@@ -2697,7 +2815,8 @@ function analisisDe(s) {
 function privateSavedInforme(s, evals) {
   const first = evals[0];
   const last = evals[evals.length - 1];
-  const place = 'Estudiante privado · '+when(first.at, true)+(last !== first ? ' al '+when(last.at, true) : '');
+  const teacher = teacherOf(s);
+  const place = (teacher ? 'Profesora de preescolar' : 'Estudiante privado')+' · '+when(first.at, true)+(last !== first ? ' al '+when(last.at, true) : '');
   const blocks = evals.map(function (r) {
     const w = pesoOf(r.scores);
     const oral = oralSumOf(r);
@@ -2708,7 +2827,7 @@ function privateSavedInforme(s, evals) {
     if (work != null) bits.push('<div class="hc"><span>Operativo</span><b>'+work+'</b><small>de 8</small></div>');
     if (oral != null) bits.push('<div class="hc"><span>Dónde está</span><b>'+bandOfReport(oral)+'</b><small>'+oral+' de 25</small></div>');
     if (w.pct != null) bits.push('<div class="hc"><span>Peso</span><b>'+w.pct+'%</b><small>'+w.have+' de '+w.need+' líneas</small></div>');
-    return (bits.length ? '<section class="hero">'+bits.join('')+'</section>' : '')+'<div class="sheet">'+savedEvalMarkup(r)+'</div>';
+    return (bits.length ? '<section class="hero">'+bits.join('')+'</section>' : '')+'<div class="sheet">'+savedEvalMarkup(r, teacher)+'</div>';
   }).join('');
   const timeline = '<ul class="tl">'+evals.map(function (r, i) {
     const oral = oralSumOf(r);
@@ -2719,9 +2838,9 @@ function privateSavedInforme(s, evals) {
   }).join('')+'</ul>';
   const span = last === first ? when(first.at, true) : when(first.at, true)+' al '+when(last.at, true);
   return '<article class="informe"><div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Informe de inglés</span><div class="share"><button type="button" class="edit" id="informe-back">Volver a la ficha</button></div></div>'+
-    '<h1>'+esc(s.name)+'</h1><p class="who">'+esc(place)+'</p>'+blocks+
+    '<h1>'+esc(teacher ? teacherName(s) : s.name)+'</h1><p class="who">'+esc(place)+'</p>'+blocks+
     '<h2>'+esc(span)+'</h2>'+timeline+
-    (s.prom ? '<h2>Otra nota, otra escala</h2><div class="other">El promedio de sus materias en el curso es <b>'+esc(String(s.prom))+'</b>.</div>' : '')+
+    (s.prom && !teacher ? '<h2>Otra nota, otra escala</h2><div class="other">El promedio de sus materias en el curso es <b>'+esc(String(s.prom))+'</b>.</div>' : '')+
     '</article>';
 }
 function onePerDay(list) {
@@ -2782,7 +2901,8 @@ function danielaPesoBlock(s) {
 }
 function informeView(s) {
   const kamukReport = project === 'kamuk';
-  const rawEvals = ((project === 'privado' || (s && s.home === 'privado')) ? privateLib(s) : (library[s.name] || [])).slice().sort((a, b) => new Date(a.at) - new Date(b.at));
+  const teacher = !kamukReport && teacherOf(s);
+  const rawEvals = ((project === 'privado' || (s && s.home === 'privado') || teacher) ? privateLib(s) : (library[s.name] || [])).slice().sort((a, b) => new Date(a.at) - new Date(b.at));
   const evals = kamukReport ? rawEvals : onePerDay(rawEvals);
   const firstEv = evals[0] || null;
   const lastEv = evals.length ? evals[evals.length - 1] : null;
@@ -2791,10 +2911,15 @@ function informeView(s) {
   const oralLast = oralEvs.length ? oralEvs[oralEvs.length - 1] : null;
   const scoredEvs = kamukReport ? [] : evals.filter(function (r) { return r && r.scores && pesoOf(r.scores).pct != null; });
   if (!kamukReport && !oralEvs.length && !scoredEvs.length) {
+    if (teacher) {
+      const note = teacherNote(s);
+      return '<article class="informe"><div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Informe de inglés</span><div class="share"><button type="button" class="edit" id="informe-back">Volver a la ficha</button></div></div><h1>'+esc(teacherName(s))+'</h1><p class="who">Profesora de preescolar</p><p class="empty">Aún no hay una evaluación guardada.</p>'+(note ? '<p>'+esc(note)+'</p>' : '')+'</article>';
+    }
     return '<article class="informe"><div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Informe de inglés</span><div class="share"><button type="button" class="edit" id="informe-back">Volver a la ficha</button></div></div><h1>'+esc(s.name)+'</h1><p class="empty">Aún no hay una evaluación guardada.</p></article>';
   }
   if (!kamukReport && !oralEvs.length) return privateSavedInforme(s, scoredEvs);
-  const first = s.name.split(' ')[0];
+  const showName = teacher ? teacherName(s) : s.name;
+  const first = showName.split(' ')[0];
   const start = kamukReport ? Number(s.start) : oralSumOf(oralFirst);
   const novScore = kamukReport ? Number(s.novClose != null ? s.novClose : s.close) : 0;
   const close = kamukReport ? (s.out === '2026-07-20' ? Number(s.start) : oralNow(s)) : oralSumOf(oralLast);
@@ -2808,18 +2933,20 @@ function informeView(s) {
   const bandNext = bandAhead(close, toward);
   const nextAt = bandNow === 'A1' ? 11 : bandNow === 'A2' ? 16 : bandNow === 'B1' ? 21 : null;
   const falta = nextAt == null ? 0 : nextAt - close;
-  const picture = s.name === 'Alonso Barrantes'
+  const picture = teacher
+    ? teacherBandText(bandNow)
+    : (s.name === 'Alonso Barrantes'
     ? 'Se hace entender, genera ideas, sabe lo que quiere decir, pero no le salen las palabras. Estructura con mucha dificultad. No habla en frases largas o continuas.'
-    : ({ A1: 'Dice palabras y frases muy cortas si le dan tiempo.', A2: 'Dice frases cortas y se le entiende.', B1: 'Cuenta algo completo, seguido, sin que haya que ayudarle en cada frase.', B2: 'Sostiene el detalle de lo que dice.' })[bandNow];
+    : ({ A1: 'Dice palabras y frases muy cortas si le dan tiempo.', A2: 'Dice frases cortas y se le entiende.', B1: 'Cuenta algo completo, seguido, sin que haya que ayudarle en cada frase.', B2: 'Sostiene el detalle de lo que dice.' })[bandNow]);
   const bands = [
-    ['A1', 'Hasta 10', 'Dice palabras y frases muy cortas si le dan tiempo.'],
-    ['A2', 'De 11 a 15', 'Dice frases cortas y se le entiende.'],
-    ['B1', 'De 16 a 20', 'Cuenta algo completo, seguido, sin que haya que ayudarle en cada frase.'],
-    ['B2', 'De 21 a 25', 'Sostiene el detalle de lo que dice.']
+    ['A1', 'Hasta 10', teacher ? teacherBandText('A1') : 'Dice palabras y frases muy cortas si le dan tiempo.'],
+    ['A2', 'De 11 a 15', teacher ? teacherBandText('A2') : 'Dice frases cortas y se le entiende.'],
+    ['B1', 'De 16 a 20', teacher ? teacherBandText('B1') : 'Cuenta algo completo, seguido, sin que haya que ayudarle en cada frase.'],
+    ['B2', 'De 21 a 25', teacher ? teacherBandText('B2') : 'Sostiene el detalle de lo que dice.']
   ];
   const bandRows = bands.map(row => {
     const here = row[0] === bandNow;
-    const say = here ? 'Aquí está '+first+'. '+picture : row[2];
+    const say = here ? (teacher ? 'Banda actual. '+picture : 'Aquí está '+first+'. '+picture) : row[2];
     return '<tr'+(here?' class="here"':'')+'><td>'+row[0]+'</td><td class="n">'+row[1]+'</td><td>'+esc(say)+'</td></tr>';
   }).join('');
   const pack = recordedFives(s);
@@ -2829,7 +2956,7 @@ function informeView(s) {
   const novBand = bandOfReport(novScore);
   const novGain = novScore - start;
   const subida = !kamukReport
-    ? (start === close ? 'La evaluación da '+close+' de 25.' : 'De '+start+' pasó a '+close+'.')
+    ? (teacher ? teacherMove(start, close, bandNow) : (start === close ? 'La evaluación da '+close+' de 25.' : 'De '+start+' pasó a '+close+'.'))
     : novGain > 0
     ? 'Del '+start+' pasó a '+novScore+(bandOfReport(start)===novBand ? ', dentro de '+novBand+'. Se movió dentro de la banda. Hay avance. No se estancó.' : '. Salió de '+bandOfReport(start)+' y entró en '+novBand+'. Hay avance. No se estancó.')
     : novGain < 0
@@ -2839,7 +2966,7 @@ function informeView(s) {
   const finNote = savedText(s.name, 'media-empresa') != null ? savedText(s.name, 'media-empresa') : (s.gain || '');
   const bandCards = bands.map(row => {
     const here = row[0] === bandNow;
-    return '<div class="band'+(here?' here':'')+'"><em>'+row[1]+'</em><h3>'+row[0]+'</h3><p>'+esc(here ? picture : row[2])+'</p>'+(here?'<span class="tagq">Aquí está '+esc(first)+'</span>':'')+'</div>';
+    return '<div class="band'+(here?' here':'')+'"><em>'+row[1]+'</em><h3>'+row[0]+'</h3><p>'+esc(here ? picture : row[2])+'</p>'+(here?'<span class="tagq">'+(teacher ? 'Banda actual' : 'Aquí está '+esc(first))+'</span>':'')+'</div>';
   }).join('');
   const bars = (pairs, say) => pairs.map(p => '<div class="kp"><div class="kn">'+p[0]+'</div><div class="kb"><i style="width:'+(Number(p[1])*20)+'%"></i></div><div class="kv">'+p[1]+'<small>/5</small></div><div class="kt">'+esc(say(p[0], p[1]))+'</div></div>').join('');
   const startFive = pack.startFive;
@@ -2854,24 +2981,24 @@ function informeView(s) {
       ? bars(startFive, (n) => startExplain(s, n))+'<div class="sum">'+startFive.map(x => x[1]).join(' + ')+' = '+start+'</div>'
       : startTable)
     : (fromFive
-      ? bars(fromFive, (n, v) => ahoraSay(n, v))+'<div class="sum">'+fromFive.map(x => x[1]).join(' + ')+' = '+fromFive.reduce(function (a, x) { return a + Number(x[1]); }, 0)+'</div>'
+      ? bars(fromFive, (n, v) => teacher ? teacherSay(n, v) : ahoraSay(n, v))+'<div class="sum">'+fromFive.map(x => x[1]).join(' + ')+' = '+fromFive.reduce(function (a, x) { return a + Number(x[1]); }, 0)+'</div>'
       : '');
   const closeSum = closeFive ? closeFive.reduce((a, x) => a + Number(x[1]), 0) : 0;
   const closeBlock = closeFive
     ? bars(closeFive, (n, v) => {
         const over = savedText(s.name, 'media-'+n);
         if (over != null) return over;
-        return sameFive(closeFive, pack.closeFive) && operativeKey(s.name) === 'alonso barrantes' && pack.storedSum !== close ? alonsoCloseSay(n) : ahoraSay(n, v);
+        return sameFive(closeFive, pack.closeFive) && operativeKey(s.name) === 'alonso barrantes' && pack.storedSum !== close ? alonsoCloseSay(n) : (teacher ? teacherSay(n, v) : ahoraSay(n, v));
       })+'<div class="sum">'+closeFive.map(x => x[1]).join(' + ')+' = '+closeSum+'</div>'
     : '';
   const placeLine = kamukReport
     ? (s.section || '10.º A')+' · Cuatro meses, del 20 de julio al 24 de noviembre de 2026'
-    : (project === 'muni' ? 'Municipalidad COR' : 'Estudiante privado')+(firstEv ? ' · '+when(firstEv.at, true)+(lastEv && lastEv !== firstEv ? ' al '+when(lastEv.at, true) : '') : '');
+    : (project === 'muni' ? 'Municipalidad COR' : (teacher ? 'Profesora de preescolar' : 'Estudiante privado'))+(firstEv ? ' · '+when(firstEv.at, true)+(lastEv && lastEv !== firstEv ? ' al '+when(lastEv.at, true) : '') : '');
   const fromWhen = kamukReport ? '20 de julio' : (oralFirst ? when(oralFirst.at, true) : '—');
   const nowWhen = kamukReport ? (s.out === '2026-07-20' ? '20 de julio' : closeLong(s)) : (oralLast ? when(oralLast.at, true) : '—');
   const fromLong = kamukReport ? 'Lunes 20 de julio de 2026 · test de entrada' : (oralFirst ? when(oralFirst.at)+' · evaluación' : '—');
   const nowLong = kamukReport ? 'Lunes 9 de noviembre de 2026' : (oralLast ? when(oralLast.at) : '—');
-  const lead = movimiento(shown);
+  const lead = teacher ? teacherLead(s, start, close, bandNow) : movimiento(shown);
   const nine = kamukReport ? (closeFive ? closeSum : novScore) : close;
   const nineBand = kamukReport ? bandOfReport(nine) : bandNow;
   const showNov = !(kamukReport && s.out === '2026-07-20');
@@ -2884,7 +3011,7 @@ function informeView(s) {
   const originBlock = (!kamukReport && fromFive && oralEvs.length > 1)
     ? '<h2>De dónde viene</h2><p class="who">'+esc(fromLong)+'</p><div class="score"><b>'+start+'</b><span>de 25<br>'+bandOfReport(start)+'</span></div><p>Entró con '+start+' de 25.'+(iniNote ? ' '+esc(iniNote) : '')+'</p>'+startBlock+(iniNote ? '<div class="note"><b>Nota de inicio</b>'+esc(iniNote)+'</div>' : '')
     : '';
-  const extraCards = kamukReport ? '' : evals.filter(function (r) { return r && r !== oralFirst && r !== oralLast && r.kind !== 'final' && r.scores && pesoOf(r.scores).pct != null; }).map(function (r) { return '<div class="sheet">'+savedEvalMarkup(r)+'</div>'; }).join('');
+  const extraCards = kamukReport ? '' : evals.filter(function (r) { return r && r !== oralFirst && r !== oralLast && r.kind !== 'final' && r.scores && pesoOf(r.scores).pct != null; }).map(function (r) { return '<div class="sheet">'+savedEvalMarkup(r, teacher)+'</div>'; }).join('');
   const savedOral = !kamukReport && oralLast ? oralSumOf(oralLast) : null;
   const novHtml = !kamukReport
     ? (savedOral == null ? '' : '<h2>'+esc(when(oralLast.at, true))+'</h2><p class="who">'+esc(when(oralLast.at))+'</p><div class="score"><b>'+savedOral+'</b><span>de 25<br>'+bandOfReport(savedOral)+'</span></div><p>'+subida+'</p>'+closeBlock+(finNote ? '<div class="note close"><b>Nota de cierre</b>'+esc(finNote)+'</div>' : ''))
@@ -2904,30 +3031,32 @@ function informeView(s) {
     : '';
   const wa = 'https://wa.me/'+(phone ? phone : '')+'?text='+encodeURIComponent(shareText+(vid && vid.name ? '\n\nVideo: '+vid.name : ''));
   return '<article class="informe"><div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Informe de inglés</span><div class="share"><a class="edit" id="send-wa" href="'+wa+'" target="_blank" rel="noopener">WhatsApp</a><button type="button" class="edit" id="send-mail">Email</button><button type="button" class="edit" id="informe-back">Volver a la ficha</button></div></div>'+
-    '<h1>'+esc(s.name)+'</h1>'+
+    '<h1>'+esc(showName)+'</h1>'+
     '<p class="who">'+esc(placeLine)+'</p>'+
     '<p class="lead">'+esc(lead)+'</p>'+
     '<section class="hero"><div class="hc"><span>De dónde viene</span><b>'+bandOfReport(start)+'</b><small>'+start+' de 25 · '+fromWhen+'</small></div><div class="hc"><span>Dónde está</span><b>'+bandNow+'</b><small>'+close+' de 25 · '+nowWhen+'</small></div><div class="hc next"><span>Para dónde va</span><b>'+goBand+'</b><small>'+((goBand === 'C1' || bandOfReport(toward) !== goBand) ? 'El siguiente paso' : (atTop ? close : toward)+' de 25 · proyección')+'</small></div></section>'+
-    '<h2>Análisis</h2><p>'+esc(analisisDe(shown))+'</p>'+
-    '<h2>Qué significa</h2><p>'+esc(bandaSignifica(shown))+'</p>'+
+    '<h2>Análisis</h2><p>'+esc(teacher ? teacherAnalisis(bandNow, goBand) : analisisDe(shown))+'</p>'+
+    '<h2>Qué significa</h2><p>'+esc(teacher ? teacherBandText(bandNow) : bandaSignifica(shown))+'</p>'+
     '<div class="scale">'+bandCards+'</div>'+
-    '<h2>Cuadro de referencia</h2>'+referenceChart(first, bandNow, goBand, true, bandOfReport(start))+
+    '<h2>Cuadro de referencia</h2>'+referenceChart(first, bandNow, goBand, true, bandOfReport(start), teacher)+
     (kamukReport ? '<h2>De dónde viene</h2><p class="who">'+fromLong+'</p><div class="score"><b>'+start+'</b><span>de 25<br>'+bandOfReport(start)+'</span></div>'+(iniNote ? '<p>Entró con '+start+' de 25. '+esc(iniNote)+'</p>' : '<p>Entró con '+start+' de 25.</p>')+startBlock+(iniNote ? '<div class="note"><b>Nota de inicio</b>'+esc(iniNote)+'</div>' : '') : originBlock)+
     novHtml+
     finBlock+
     savedEvalCards(s)+
     extraCards+
     (kamukReport ? '<h2>Los cuatro meses</h2>'+timeline : (evals.length ? '<h2>'+esc(!lastEv || lastEv === firstEv ? (firstEv ? when(firstEv.at, true) : '') : when(firstEv.at, true)+' al '+when(lastEv.at, true))+'</h2>'+timeline : ''))+
-    (operativeKey(s.name) === 'daniela azofeifa' ? danielaPesoBlock(s) : '<h2>Otra nota, otra escala</h2><div class="other">El promedio de sus materias en el curso es <b>'+(s.prom || '—')+'</b>. Esa cifra no es el '+close+'. El '+close+' de 25 es solo el inglés hablado de esta prueba.</div>')+
+    (operativeKey(s.name) === 'daniela azofeifa' ? danielaPesoBlock(s) : (teacher ? '' : '<h2>Otra nota, otra escala</h2><div class="other">El promedio de sus materias en el curso es <b>'+(s.prom || '—')+'</b>. Esa cifra no es el '+close+'. El '+close+' de 25 es solo el inglés hablado de esta prueba.</div>'))+
     vidHtml+
     '<p>'+esc((function () {
-      if (kamukReport || operativeKey(s.name) !== 'daniela azofeifa') return queSignifica(shown);
-      for (let i = evals.length - 1; i >= 0; i--) {
-        const t = String((evals[i] && evals[i].obs) || '').trim();
-        if (t) return t;
+      if (kamukReport) return queSignifica(shown);
+      if (teacher) {
+        for (let i = evals.length - 1; i >= 0; i--) {
+          const t = String((evals[i] && evals[i].obs) || '').trim();
+          if (t) return t;
+        }
+        return teacherNote(s) || teacherLead(s, start, close, bandNow);
       }
-      const note = String((s && s.note) || '').trim();
-      return note || queSignifica(shown);
+      return queSignifica(shown);
     })())+'</p>'+
     '</article>';
 }
@@ -3711,7 +3840,7 @@ function privateLib(s) {
 }
 function privateRole(s) {
   if (s && s.role) return s.role;
-  if (s && operativeKey(s.name) === 'daniela azofeifa') return 'Profesora de preescolar';
+  if (teacherOf(s)) return 'Profesora de preescolar';
   return '';
 }
 function workMeanOf(r) {
@@ -3849,6 +3978,7 @@ function render() {
   document.getElementById('gate').hidden = signedIn;
   document.querySelector('.app').hidden = !signedIn;
   if (!signedIn) return;
+  canonTeacherNames();
   keepLiveText();
   liftPlaying();
   fillProjectSelect();
@@ -4119,7 +4249,7 @@ const CEFR = [
     'Presenta un argumento fluido, con una estructura que el oyente puede seguir.',
     'Escribe un texto fluido y un informe o un resumen que deja las ideas que importan.']
 ];
-function referenceChart(first, bandNow, bandNext, known, bandFrom) {
+function referenceChart(first, bandNow, bandNext, known, bandFrom, teacherPin) {
   const here = bandNow === 'B2+' ? 'B2' : bandNow;
   const go = bandNext === 'B2+' ? 'B2' : bandNext;
   const from = bandFrom === 'B2+' ? 'B2' : (bandFrom || '');
@@ -4127,7 +4257,7 @@ function referenceChart(first, bandNow, bandNext, known, bandFrom) {
     const now = r[0] === here;
     const origin = !!(known && from && r[0] === from);
     const later = !!(known && go && r[0] === go);
-    const pins = known ? ((origin ? '<b class="pin from">De dónde viene</b>' : '')+(now ? '<b class="pin now">Aquí está '+esc(first)+'</b>' : '')+(later ? '<b class="pin go">A dónde van</b>' : '')) : '';
+    const pins = known ? ((origin ? '<b class="pin from">De dónde viene</b>' : '')+(now ? '<b class="pin now">'+(teacherPin ? 'Banda actual' : 'Aquí está '+esc(first))+'</b>' : '')+(later ? '<b class="pin go">A dónde van</b>' : '')) : '';
     const mark = now ? 'now' : (later ? 'go' : (origin ? 'from' : ''));
     return '<tr'+(mark ? ' class="'+mark+'"' : '')+'><td class="lv">'+r[0]+'<span>'+esc(r[1])+'</span>'+pins+'</td><td>'+esc(r[2])+'</td><td>'+esc(r[3])+'</td><td>'+esc(r[4])+'</td><td>'+esc(r[5])+'</td><td>'+esc(r[6])+'</td></tr>';
   }).join('');
@@ -5280,11 +5410,12 @@ function showCurrentVideo() {
 function ensureDaniela() {
   const hit = students.find(function (s) { return operativeKey(s.name) === 'daniela azofeifa'; });
   if (hit) {
+    if (hit.name !== 'Daniela Azofeifa') hit.name = 'Daniela Azofeifa';
     if (!hit.role) hit.role = 'Profesora de preescolar';
     return;
   }
   students.push({
-    name: 'daniela Azofeifa',
+    name: 'Daniela Azofeifa',
     section: '',
     company: '',
     qaLabel: 'Muestra',
@@ -5408,6 +5539,7 @@ ensureDaniela();
 ensurePrivateRoster();
 loadProjects();
 applyMoves();
+canonTeacherNames();
 applyFinalDates();
 stampObs();
 renderList();
