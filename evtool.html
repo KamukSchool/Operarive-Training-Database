@@ -187,6 +187,8 @@
   .doc { display: block; margin-top: 6px; color: var(--blue-d); font-size: 13px; }
   audio, video { width: 100%; margin-top: 8px; }
   video { max-height: 180px; background: #111; border-radius: 8px; }
+  .listen-dock { position: sticky; top: 0; z-index: 6; background: #fff; padding: 4px 0 10px; }
+  .listen-dock video { max-height: 240px; }
   .result { display: flex; gap: 18px; align-items: center; padding: 14px 16px; background: #FAF7FE; }
   .result b { font-size: 32px; font-variant-numeric: tabular-nums; color: var(--blue-d); }
   .result span { display: block; color: var(--muted); font-size: 13px; }
@@ -589,6 +591,7 @@
       <div class="search"><input id="q" type="search" placeholder="Buscar estudiante"></div>
       <div id="list"></div>
     </aside>
+    <div id="media-hold" hidden></div>
     <main class="form" id="form"></main>
     
   </div>
@@ -3263,7 +3266,51 @@ function takeHold() {
   placeKey = next;
   hold = { gen: placeGen, reset: enteredSomeoneElse, saved: enteredSomeoneElse ? null : placeMemory[next] };
 }
+function keepLiveText() {
+  const ed = edits[current];
+  if (!ed) return;
+  const note = document.getElementById('eval-note');
+  const obs = document.getElementById('obs');
+  if (note) ed.obs = note.value;
+  if (obs) ed.draft = obs.value;
+}
+function liftPlaying() {
+  const hold = document.getElementById('media-hold');
+  if (!hold) return;
+  ['listen-video', 'listen-audio'].forEach(function (id) {
+    const el = document.getElementById(id);
+    if (!el || el.parentElement === hold) return;
+    el.dataset.keepTime = String(el.currentTime || 0);
+    el.dataset.keepPaused = el.paused ? '1' : '0';
+    el.dataset.keepSrc = el.currentSrc || el.src || '';
+    hold.appendChild(el);
+  });
+}
+function seatPlaying() {
+  const hold = document.getElementById('media-hold');
+  ['listen-video', 'listen-audio'].forEach(function (id) {
+    const slot = document.getElementById(id + '-slot');
+    const parked = hold ? hold.querySelector('#' + id) : null;
+    if (!parked) return;
+    if (!slot) { try { parked.pause(); } catch (e) {} parked.remove(); return; }
+    const want = slot.getAttribute('data-src') || '';
+    const have = parked.dataset.keepSrc || parked.currentSrc || '';
+    if (want && have && want !== have) { try { parked.pause(); } catch (e) {} parked.remove(); return; }
+    const newborn = slot.querySelector('video, audio');
+    if (newborn) newborn.remove();
+    const time = Number(parked.dataset.keepTime || 0);
+    const paused = parked.dataset.keepPaused === '1';
+    slot.appendChild(parked);
+    const resume = function () {
+      try { if (time && Math.abs((parked.currentTime || 0) - time) > 0.25) parked.currentTime = time; } catch (e) {}
+      if (!paused) { const p = parked.play(); if (p && p.catch) p.catch(function () {}); }
+    };
+    if (parked.readyState >= 1) resume();
+    else parked.addEventListener('loadedmetadata', resume, { once: true });
+  });
+}
 function putHold() {
+  seatPlaying();
   bindSkin();
   if (!hold) return;
   const saved = hold.saved;
@@ -3804,6 +3851,8 @@ function render() {
   document.getElementById('gate').hidden = signedIn;
   document.querySelector('.app').hidden = !signedIn;
   if (!signedIn) return;
+  keepLiveText();
+  liftPlaying();
   fillProjectSelect();
   applySavedScores();
   const bodyEl = document.querySelector('.body');
@@ -3904,8 +3953,12 @@ function render() {
     ? skinGroup('Exposición · 1 a 8', criteria, 8)+skinGroup('Operativo · 1 a 8', WORK, 8)+skinGroup('KPI del oral · 1 a 5', kpis, 5)
     : skinGroup('Exposición · 1 a 8', criteria, 8)+skinGroup('KPI del oral · 1 a 5', kpis, 5);
   const skinSave = skinBar(privado ? [criteria, WORK, kpis] : [criteria, kpis], savedMark ? 'Evaluación guardada' : (ed.isFinal ? 'Guardar evaluación final' : 'Guardar medición'));
+  const vidSlot = ed.video || studentVideo(s);
+  const vidPlayer = vidSlot && vidSlot.url ? '<span id="listen-video-slot" data-src="'+vidSlot.url+'"><video id="listen-video" controls playsinline src="'+vidSlot.url+'"></video></span>' : '';
+  const audPlayer = ed.audio && ed.audio.url ? '<span id="listen-audio-slot" data-src="'+ed.audio.url+'"><audio id="listen-audio" controls src="'+ed.audio.url+'"></audio></span>' : '';
+  const listenDock = marking && (vidPlayer || audPlayer) ? '<div class="listen-dock">'+vidPlayer+audPlayer+'</div>' : '';
   const sheet = marking
-    ? '<div class="skin-sheet">'+(ed.isFinal ? '<p class="final-flag">Evaluación final de '+esc(s.name)+'</p>' : '')+pruebaBar+skinGroups+kpiNote+'<h2 class="skin-sec">Comentario</h2><div class="obs-box" style="padding:0 0 16px"><textarea id="eval-note" placeholder="Comentario de esta evaluación">'+esc(ed.obs || '')+'</textarea></div>'+skinSave+'</div>'
+    ? '<div class="skin-sheet">'+listenDock+(ed.isFinal ? '<p class="final-flag">Evaluación final de '+esc(s.name)+'</p>' : '')+pruebaBar+skinGroups+kpiNote+'<h2 class="skin-sec">Comentario</h2><div class="obs-box" style="padding:0 0 16px"><textarea id="eval-note" placeholder="Comentario de esta evaluación">'+esc(ed.obs || '')+'</textarea></div>'+skinSave+'</div>'
     : (privado ? '' : finalView(s));
   form.innerHTML = opened
     ? reportView(s, opened)
@@ -3929,11 +3982,10 @@ function render() {
     '<h2>Observación</h2><div class="obs-box"><textarea id="obs" placeholder="Escribe una observación">'+esc(ed.draft || '')+'</textarea><button type="button" class="edit" id="send-obs">Guardar</button>'+(function () { const msgs = obsMessages(s); return msgs.length ? '<div class="msgs'+(msgs.length > 1 ? ' scroll' : '')+'">'+msgs.map(m => '<p class="msg"><b>'+esc(obsWhen(m.at))+'</b> '+esc(obsText(m))+'</p>').join('')+'</div>' : ''; })()+'</div>'+
     (function () { const note = String(s.note || '').trim(); if (!note) return ''; if (obsMessages(s).some(function (m) { return obsText(m).trim() === note; })) return ''; return '<h2>Nota</h2><p class="obs">'+esc(s.note)+'</p>'; })()+
     '';
-  const vidSlot = ed.video || studentVideo(s);
   const filesPart =
     '<h2>PDF</h2><div class="slot"><b>Documentos</b>'+ (pdfs || 'Ningún PDF en el informe.') +'<label class="filebtn">Subir PDF<input id="pdf" type="file" accept="application/pdf" multiple></label></div>'+
-    '<h2>Audio</h2><div class="slot"><b>'+(ed.audio?esc(ed.audio.name):'Sin audio en el informe')+'</b>'+(ed.audio&&ed.audio.url?'<audio controls src="'+ed.audio.url+'"></audio>':'')+'<label class="filebtn">Subir audio<input id="audio-file" type="file" accept="audio/*"></label></div>'+
-    '<h2>Video</h2><div class="slot"><b>'+(vidSlot?esc(vidSlot.name):'Sin video en el informe')+'</b>'+(vidSlot&&vidSlot.url?'<video controls src="'+vidSlot.url+'"></video>':'')+(ed.videoBusy?'<p class="mean" id="video-save">'+(ed.videoStep||'Guardando el video…')+'</p>':(vidSlot&&vidSlot.url?'<p class="mean">Guardado.</p>':(vidSlot&&vidSlot.fileId&&videoOpening?'<p class="mean">Cargando video…</p>':'')))+(vidSlot?'<button type="button" class="edit" id="drop-video">Borrar video</button>':'')+'<label class="filebtn">Subir video<input id="video-file" type="file" accept="video/*"></label></div>'+
+    '<h2>Audio</h2><div class="slot"><b>'+(ed.audio?esc(ed.audio.name):'Sin audio en el informe')+'</b>'+(marking ? '' : audPlayer)+'<label class="filebtn">Subir audio<input id="audio-file" type="file" accept="audio/*"></label></div>'+
+    '<h2>Video</h2><div class="slot"><b>'+(vidSlot?esc(vidSlot.name):'Sin video en el informe')+'</b>'+(marking ? '' : vidPlayer)+(ed.videoBusy?'<p class="mean" id="video-save">'+(ed.videoStep||'Guardando el video…')+'</p>':(vidSlot&&vidSlot.url?'<p class="mean">Guardado.</p>':(vidSlot&&vidSlot.fileId&&videoOpening?'<p class="mean">Cargando video…</p>':'')))+(vidSlot?'<button type="button" class="edit" id="drop-video">Borrar video</button>':'')+'<label class="filebtn">Subir video<input id="video-file" type="file" accept="video/*"></label></div>'+
     ((ed.pdfs||[]).some(f => f.fileId) || (ed.audio && ed.audio.fileId) ? '<p class="mean">Guardado.</p>' : '');
   { const fc = form.querySelector('.ficha'); if (fc && !opened && viewMode === 'eval' && !informeOn && s.out !== '2026-07-20') fc.insertAdjacentHTML('afterend', '<section class="ficha-side"><div>'+obsPart+'</div><div>'+filesPart+'</div></section>'); }
   bindFiles();
@@ -4833,6 +4885,7 @@ document.body.addEventListener('keydown', e => {
   createProject(e.target.value, students[current]);
 });
 document.body.addEventListener('click', e => {
+  if (e.target.closest('video, audio')) return;
   if (e.target.closest('#proj-new')) {
     fichaMove = fichaMove === 'new' ? '' : 'new';
     render();
