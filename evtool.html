@@ -2651,24 +2651,21 @@ function danielaPesoBlock(s) {
   const head = '<tr><th>Línea</th><th>Nota</th><th>Entra como</th><th>Qué significa</th></tr>';
   const oralSum = oralSumOf(rec);
   const judged = marcoDe(Object.assign({}, s, { close: oralSum != null ? oralSum : s.close, nums: s.nums || {} }), rec.scores || {});
-  const sc = rec.scores || {};
-  const talk = ['pron', 'ent', 'seg', 'del', 'pal', 'link'].some(function (id) { return sc[id] != null; });
-  const compRows = [];
-  if ((talk || oralSum != null) && judged.hablar.row) compRows.push(judged.hablar && ['Hablar', judged.hablar]);
-  if (sc.arg != null) {
-    compRows.push(['Opinar', judged.opinar]);
-    compRows.push(['Defender', judged.defender]);
-  }
-  if (judged.escribir && judged.escribir.row) compRows.push(['Escribir', judged.escribir]);
-  const compTable = compRows.filter(Boolean).map(function (pair) {
-    const level = pair[1].row;
-    const line = level ? marcoLine(level, pair[0] === 'Hablar' ? 2 : pair[0] === 'Opinar' ? 3 : pair[0] === 'Defender' ? 4 : 5) : '';
-    return '<tr><td>'+esc(pair[0])+'</td><td><b>'+esc(level || '—')+'</b></td><td>'+esc(pair[1].how || '')+(line ? ' '+esc(line) : '')+'</td></tr>';
+  const saved = (rec.grade && rec.grade.marco) || {};
+  const compSpecs = [
+    ['Hablar', saved.hablar || (judged.hablar && judged.hablar.row), judged.hablar, 2],
+    ['Opinar', saved.opinar || (judged.opinar && judged.opinar.row), judged.opinar, 3],
+    ['Defender', saved.defender || (judged.defender && judged.defender.row), judged.defender, 4],
+    ['Escribir', saved.escribir || (judged.escribir && judged.escribir.row), judged.escribir, 5]
+  ];
+  const compTable = compSpecs.filter(function (row) { return row[1]; }).map(function (row) {
+    const how = row[2] && row[2].how ? row[2].how : '';
+    const line = marcoLine(row[1], row[3]);
+    return '<tr><td>'+esc(row[0])+'</td><td><b>'+esc(row[1])+'</b></td><td>'+esc(how)+(line ? ' '+esc(line) : '')+'</td></tr>';
   }).join('');
   return '<h2>El '+pct+'%</h2><p>'+esc(lead)+'</p>'+
     (expo.length ? '<h2>Exposición</h2><table>'+head+linesOf(expo, '')+'</table>' : '')+
-    '<h2>Competencias</h2><table><tr><th>Competencia</th><th>Nota</th><th>Entra como</th><th>Qué significa</th></tr>'+linesOf(WORK, 'Sin marca. Esta competencia no entra en el '+pct+'%.')+'</table>'+
-    (compTable ? '<table><tr><th>Competencia</th><th>Nivel</th><th>Qué significa</th></tr>'+compTable+'</table>' : '')+
+    (compTable ? '<h2>Competencias</h2><table><tr><th>Competencia</th><th>Nivel</th><th>Qué significa</th></tr>'+compTable+'</table>' : '')+
     (oral.length ? '<h2>Oral en este porcentaje</h2><table>'+head+linesOf(oral, '')+'</table>' : '');
 }
 function informeView(s) {
