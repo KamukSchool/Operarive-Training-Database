@@ -108,6 +108,10 @@
   .ficha input, .ficha textarea, .ficha select { width: 100%; border: 0; background: transparent; padding: 12px 16px; font: inherit; color: var(--ink); resize: vertical; }
   #people-cam { width: 100%; max-height: 220px; background: #111; border-radius: 12px; display: block; margin: 8px 0; }
   .ficha b { padding: 12px 16px; font-weight: 650; line-height: 1.45; }
+  .ficha-move { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 16px; align-items: center; }
+  .ficha-move > span { width: 100%; color: var(--muted); font-size: 13px; }
+  .ficha-move-row { display: flex; gap: 8px; width: 100%; }
+  .ficha-move-row input, .ficha-move-row select { flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: inherit; background: #fff; color: var(--ink); }
   .informe { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 28px 32px 36px; }
   .informe h1 { margin: 8px 0 0; font-size: 32px; letter-spacing: -.03em; }
   .informe h2 { margin: 28px 0 8px; font-size: 20px; letter-spacing: 0; text-transform: none; color: var(--ink); }
@@ -1504,6 +1508,14 @@ let execOn = false;
 let signedIn = true;
 let project = '';
 let tab = '';
+let fichaMove = '';
+const BASE_PROJECTS = [
+  { id: 'kamuk', name: 'Kamuk' },
+  { id: 'muni', name: 'Municipalidad COR' },
+  { id: 'privado', name: 'Estudiante privado' }
+];
+let extraProjects = [];
+let homeMoves = {};
 let openId = null;
 let skinOpen = 'pron';
 let viewMode = 'eval';
@@ -1738,11 +1750,91 @@ function avg(vals) {
   if (!vals.length) return null;
   return Math.round((vals.reduce((a,b)=>a+b,0) / vals.length) * 10) / 10;
 }
+function allProjects() {
+  const extra = extraProjects.filter(function (p) {
+    return p && p.id && p.name && p.id !== 'kamuk' && p.id !== 'muni' && p.id !== 'privado';
+  });
+  return BASE_PROJECTS.concat(extra);
+}
+function homeOf(s) {
+  if (!s) return 'kamuk';
+  if (homeMoves[s.name]) return homeMoves[s.name];
+  if (s.home === 'privado' || s.home === 'muni') return s.home;
+  if (s.home && extraProjects.some(function (p) { return p.id === s.home; })) return s.home;
+  if (s.added && s.home) return s.home;
+  return 'kamuk';
+}
 function inProject(s) {
-  if (project === 'privado') return s.home === 'privado';
-  if (project === 'muni') return s.home === 'muni';
-  if (project === 'kamuk') return s.home !== 'privado' && s.home !== 'muni';
-  return false;
+  if (!project || !s) return false;
+  return homeOf(s) === project;
+}
+function loadProjects() {
+  try {
+    const bag = JSON.parse(localStorage.getItem('evtool-projects-v1') || '{}');
+    if (bag && Array.isArray(bag.projects)) extraProjects = bag.projects.filter(function (p) { return p && p.id && p.name; });
+    if (bag && bag.moves && typeof bag.moves === 'object') homeMoves = bag.moves;
+  } catch (e) {}
+}
+function applyMoves() {
+  students.forEach(function (s) {
+    if (s && homeMoves[s.name]) s.home = homeMoves[s.name];
+  });
+}
+function saveProjects() {
+  const bag = { projects: extraProjects, moves: homeMoves };
+  try {
+    localStorage.setItem('evtool-projects-v1', JSON.stringify(bag));
+    localStorage.setItem('evtool-projects-at', String(Date.now()));
+  } catch (e) {}
+  persistKamuk('EVTOOL-PROJECTS', bag);
+}
+function applyRemoteProjects(row) {
+  if (!row || !row.data) return;
+  const remoteAt = row.updated_at ? new Date(row.updated_at).getTime() : 0;
+  const localAt = Number(localStorage.getItem('evtool-projects-at') || 0);
+  if (remoteAt < localAt) return;
+  extraProjects = Array.isArray(row.data.projects) ? row.data.projects.filter(function (p) { return p && p.id && p.name; }) : [];
+  homeMoves = (row.data.moves && typeof row.data.moves === 'object') ? row.data.moves : {};
+  try {
+    localStorage.setItem('evtool-projects-v1', JSON.stringify({ projects: extraProjects, moves: homeMoves }));
+    localStorage.setItem('evtool-projects-at', String(remoteAt || Date.now()));
+  } catch (e) {}
+  applyMoves();
+}
+function fillProjectSelect() {
+  const sel = document.getElementById('project');
+  if (!sel) return;
+  const want = allProjects().map(function (p) { return p.id + ':' + p.name; }).join('|');
+  if (sel.getAttribute('data-ids') !== want) {
+    sel.setAttribute('data-ids', want);
+    sel.innerHTML = '<option value="">Elige el proyecto</option>' + allProjects().map(function (p) {
+      return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>';
+    }).join('');
+  }
+  if (sel.value !== (project || '')) sel.value = project || '';
+}
+function moveStudentTo(s, home) {
+  if (!s || !home) return;
+  s.home = home;
+  homeMoves[s.name] = home;
+  if (s.added) persistFichas();
+  saveProjects();
+  fichaMove = '';
+  project = home;
+  groupOn = false;
+  informeOn = false;
+  execOn = false;
+  openId = null;
+  viewMode = 'eval';
+  render();
+}
+function createProject(raw, s) {
+  const label = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 48);
+  if (!label || !s) return;
+  const hit = allProjects().find(function (p) { return p.name.toLowerCase() === label.toLowerCase(); });
+  if (hit) { moveStudentTo(s, hit.id); return; }
+  extraProjects.push({ id: 'p-' + Date.now().toString(36), name: label });
+  moveStudentTo(s, extraProjects[extraProjects.length - 1].id);
 }
 function listMark(s) {
   if (project === 'kamuk') {
@@ -2259,10 +2351,19 @@ function bindFiles() {
 }
 const PHONE = {};
 function projectName(id) {
-  if (id === 'kamuk') return 'Kamuk';
-  if (id === 'muni') return 'Municipalidad COR';
-  if (id === 'privado') return 'Estudiante privado';
-  return '—';
+  const hit = allProjects().find(function (p) { return p.id === id; });
+  return hit ? hit.name : '—';
+}
+function fichaMoveHtml(s) {
+  const here = homeOf(s);
+  const choices = allProjects().filter(function (p) { return p.id !== here; });
+  const neu = fichaMove === 'new'
+    ? '<div class="ficha-move-row"><input id="move-name" type="text" maxlength="48" placeholder="Nombre del proyecto"><button type="button" class="gen" id="move-create">Crear</button></div>'
+    : '';
+  const add = fichaMove === 'add'
+    ? '<div class="ficha-move-row"><select id="move-project">' + choices.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join('') + '</select><button type="button" class="gen" id="move-go">Mover</button></div>'
+    : '';
+  return '<div class="ficha-move"><span>Proyecto: ' + esc(projectName(here)) + '</span><button type="button" class="edit" id="proj-new">Crear nuevo proyecto</button><button type="button" class="edit" id="proj-add">Agregar a proyecto</button>' + neu + add + '</div>';
 }
 function fichaHtml(s) {
   const rows = s.added ? [
@@ -2281,10 +2382,10 @@ function fichaHtml(s) {
   if (!s.added) rows.push(
     ['Lead Trainer', 'Johnny Ramirez M'],
     ['Teléfono', s.phone || PHONE[s.name] || '—'],
-    ['Colegio', s.colegio || (project === 'kamuk' ? 'Colegio Kamuk' : (project === 'muni' ? 'Municipalidad COR' : 'Estudiante privado'))],
+    ['Colegio', s.colegio || (project === 'kamuk' ? 'Colegio Kamuk' : projectName(project))],
     ['Kamuk ID', s.kamukId || '—']
   );
-  return '<section class="ficha">'+rows.map(r => '<div><span>'+esc(r[0])+'</span>'+fieldHtml(s.name, 'ficha-'+r[0], r[1])+'</div>').join('')+'</section>';
+  return '<section class="ficha">'+rows.map(r => '<div><span>'+esc(r[0])+'</span>'+fieldHtml(s.name, 'ficha-'+r[0], r[1])+'</div>').join('')+'</section>'+fichaMoveHtml(s);
 }
 function proyectoHtml(s) {
   if (s.out === '2026-07-20') return '<p class="empty">Sin proyecto ni asignaciones posteriores al 20 de julio.</p>';
@@ -3703,6 +3804,7 @@ function render() {
   document.getElementById('gate').hidden = signedIn;
   document.querySelector('.app').hidden = !signedIn;
   if (!signedIn) return;
+  fillProjectSelect();
   applySavedScores();
   const bodyEl = document.querySelector('.body');
   const goStudents = document.getElementById('go-students');
@@ -3711,6 +3813,7 @@ function render() {
   const crumb = document.getElementById('crumb');
   const kamuk = project === 'kamuk';
   const privado = project === 'privado';
+  const custom = extraProjects.some(function (p) { return p.id === project; });
   if (stats) stats.hidden = !kamuk;
   if (personOn) {
     if (crumb) crumb.textContent = 'Nueva persona';
@@ -3733,9 +3836,9 @@ function render() {
     bindPeopleCam();
     return;
   }
-  if (crumb) crumb.textContent = kamuk ? '10.º A & B Kamuk · 20 de julio al 24 de noviembre de 2026' : (privado ? 'Estudiante privado' : (project === 'muni' ? 'Municipalidad COR' : 'Elige el proyecto'));
+  if (crumb) crumb.textContent = !project ? 'Elige el proyecto' : (kamuk ? '10.º A & B Kamuk · 20 de julio al 24 de noviembre de 2026' : projectName(project));
   const muniLive = project === 'muni' && students.some(function (s) { return s.added && s.home === 'muni' && s.fichaSaved; });
-  if (!kamuk && !privado && !muniLive) {
+  if (!kamuk && !privado && !muniLive && !custom) {
     if (goStudents) goStudents.hidden = true;
     if (goGroup) goGroup.hidden = true;
     if (bodyEl) { bodyEl.classList.add('solo'); bodyEl.classList.remove('rail'); }
@@ -3750,14 +3853,15 @@ function render() {
     putHold();
     return;
   }
-  if (privado || project === 'muni') groupOn = false;
+  if (privado || project === 'muni' || custom) groupOn = false;
   if (!students[current] || !inProject(students[current])) {
     const i = students.findIndex(inProject);
     if (i >= 0) current = i;
   }
   renderList();
-  if (goStudents) goStudents.hidden = privado || project === 'muni' || !groupOn;
-  if (goGroup) goGroup.hidden = privado || project === 'muni' || groupOn;
+  const listProject = privado || project === 'muni' || custom;
+  if (goStudents) goStudents.hidden = listProject || !groupOn;
+  if (goGroup) goGroup.hidden = listProject || groupOn;
   if (bodyEl) {
     bodyEl.classList.toggle('solo', groupOn);
     bodyEl.classList.toggle('rail', !groupOn && listHidden);
@@ -3771,6 +3875,11 @@ function render() {
     return;
   }
   const s = students[current];
+  if (!s || !inProject(s)) {
+    form.innerHTML = '<article class="informe"><h1>'+esc(projectName(project))+'</h1><p class="empty">Aún no hay estudiantes en este proyecto.</p></article>';
+    putHold();
+    return;
+  }
   if (s.out === '2026-07-20') tab = 'eval';
   const ed = edits[current];
   const vals = marked();
@@ -4713,11 +4822,37 @@ document.getElementById('project').addEventListener('change', e => {
   personOn = false;
   stopPeopleCam();
   project = e.target.value;
+  fichaMove = '';
   if (project === 'kamuk') { groupOn = true; bandOn = ''; informeOn = false; execOn = false; openId = null; }
-  if (project === 'privado') { groupOn = false; bandOn = ''; informeOn = false; openId = null; viewMode = 'eval'; }
+  else if (project) { groupOn = false; bandOn = ''; informeOn = false; openId = null; viewMode = 'eval'; }
   render();
 });
+document.body.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target || e.target.id !== 'move-name') return;
+  e.preventDefault();
+  createProject(e.target.value, students[current]);
+});
 document.body.addEventListener('click', e => {
+  if (e.target.closest('#proj-new')) {
+    fichaMove = fichaMove === 'new' ? '' : 'new';
+    render();
+    const box = document.getElementById('move-name');
+    if (box) box.focus();
+    return;
+  }
+  if (e.target.closest('#proj-add')) {
+    fichaMove = fichaMove === 'add' ? '' : 'add';
+    render();
+    return;
+  }
+  if (e.target.closest('#move-create')) {
+    createProject((document.getElementById('move-name') || {}).value, students[current]);
+    return;
+  }
+  if (e.target.closest('#move-go')) {
+    moveStudentTo(students[current], (document.getElementById('move-project') || {}).value);
+    return;
+  }
   if (e.target.closest('#go-people')) {
     peopleOn = false;
     stopPeopleCam();
@@ -5147,12 +5282,17 @@ function ensureDaniela() {
 }
 installFichas();
 ensureDaniela();
+loadProjects();
+applyMoves();
 applyFinalDates();
 stampObs();
 renderList();
 render();
 showCurrentVideo();
 hydrateKamuk().then(function () {
+  return readKamukRow('EVTOOL-PROJECTS');
+}).then(function (row) {
+  applyRemoteProjects(row);
   return loadPeople();
 }).then(function () {
   seedJuly();
