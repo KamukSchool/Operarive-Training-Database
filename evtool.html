@@ -935,18 +935,18 @@ function canonTeacherNames() {
 }
 const TEACHER_SAY = {
   Ideas: [
-    'La producción se limita a una idea aislada. La instrucción no se sostiene.',
+    'Produce una idea aislada. No sale otra.',
     'Formula una idea simple y no la desarrolla.',
-    'Formula varias ideas básicas, suficientes para una consigna corta.',
-    'Desarrolla varias ideas y sostiene el tema de la clase.',
-    'Desarrolla las ideas con ejemplo y cierra la explicación.'
+    'Formula varias ideas básicas. Alcanzan para una frase corta.',
+    'Desarrolla varias ideas y sostiene el tema.',
+    'Desarrolla las ideas con ejemplo y cierra lo que dice.'
   ],
   Estructura: [
     'Las ideas quedan desconectadas.',
-    'El orden es débil y la instrucción se desarma.',
-    'La secuencia es funcional para una parte de la actividad.',
+    'El orden es débil y la frase se desarma.',
+    'La secuencia funciona en una parte de lo que dice.',
     'La secuencia es clara. El conector todavía no entra solo.',
-    'La estructura es lógica y el conector entra en la instrucción.'
+    'La estructura es lógica y el conector entra.'
   ],
   Recuperación: [
     'Si pierde la palabra, el turno se detiene.',
@@ -956,7 +956,7 @@ const TEACHER_SAY = {
     'Reformula y recupera la palabra dentro del turno.'
   ],
   Resolución: [
-    'No ofrece una salida a la situación de clase.',
+    'No ofrece una salida.',
     'La salida es muy limitada y no la explica.',
     'La salida funciona, sin explicación suficiente.',
     'Propone una salida. La explicación queda corta.',
@@ -977,10 +977,10 @@ function teacherSay(name, value) {
 }
 function teacherBandText(band) {
   return ({
-    A1: 'En el aula, el inglés alcanza para consignas muy cortas.',
-    A2: 'En el aula, sostiene instrucciones cortas y el turno se entiende.',
-    B1: 'En el aula, explica una actividad completa sin apoyo en cada frase.',
-    B2: 'En el aula, sostiene el detalle de la instrucción y la respuesta.'
+    A1: 'Dice palabras y frases muy cortas si le dan tiempo.',
+    A2: 'Dice frases cortas y se le entiende.',
+    B1: 'Cuenta algo completo, seguido, sin que haya que ayudarle en cada frase.',
+    B2: 'Sostiene el detalle de lo que dice.'
   })[band] || '';
 }
 function teacherLead(s, start, close, bandNow) {
@@ -991,10 +991,10 @@ function teacherLead(s, start, close, bandNow) {
   const prev = (typeof start === 'number' && !isNaN(start) && start !== close)
     ? ' La medición previa quedó en ' + start + ' de 25.'
     : '';
-  return name + ' es profesora de preescolar. El informe describe el inglés con el que puede instruir, preguntar y sostener la clase. La escala es la misma del resto de las mediciones.' + oral + prev;
+  return name + ' es profesora de preescolar. El informe mide el inglés oral: comprender, producir y sostener el turno. La escala es la misma del resto de las mediciones.' + oral + prev;
 }
 function teacherAnalisis(bandNow, goBand) {
-  return 'La banda ' + bandNow + ' marca el inglés disponible hoy para instruir. El siguiente tramo de la misma escala es ' + goBand + '.';
+  return 'La banda ' + bandNow + ' es el inglés de esta medición. El siguiente tramo de la misma escala es ' + goBand + '.';
 }
 function teacherMove(start, close, bandNow) {
   if (start == null || isNaN(Number(start)) || Number(start) === Number(close)) {
@@ -1141,53 +1141,26 @@ function thursdaySessionAt(previousIso) {
   }
   return '2026-12-10T' + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + ':00-06:00';
 }
-function nowInWindowAt() {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Costa_Rica', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
-  const hh = Number(parts.find(function (p) { return p.type === 'hour'; }).value);
-  const mm = Number(parts.find(function (p) { return p.type === 'minute'; }).value);
-  const mins = hh * 60 + mm;
-  if (!isNaN(mins) && mins >= 11 * 60 && mins <= 14 * 60) {
-    return thursdaySessionAt('2026-12-10T' + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + ':00-06:00');
+function costaRicaNow() {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/Costa_Rica',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(new Date());
+  function pick(type) {
+    const part = parts.find(function (p) { return p.type === type; });
+    return part ? part.value : '00';
   }
-  return thursdaySessionAt('');
+  return pick('year') + '-' + pick('month') + '-' + pick('day') + 'T' + pick('hour') + ':' + pick('minute') + ':' + pick('second') + '-06:00';
+}
+function nowInWindowAt() {
+  return costaRicaNow();
 }
 function privatePerson(s) {
   return !!(s && (s.home === 'privado' || s.added || project === 'privado'));
 }
-function stampObs() {
-  let changed = false;
-  const used = {};
-  Object.keys(sentObs).sort().forEach(name => {
-    const who = (typeof students !== 'undefined' ? students : []).find(function (s) { return s && String(s.name).trim().toLowerCase() === String(name).trim().toLowerCase(); });
-    if (pairThursday(name) || (who && (who.home === 'privado' || who.added))) {
-      if (pairThursday(name)) {
-        (sentObs[name] || []).forEach(function (item) {
-          if (!item) return;
-          if (crDay(item.at) === '2026-12-10') return;
-          item.at = thursdaySessionAt(item.at);
-          changed = true;
-        });
-      }
-      return;
-    }
-    const own = [];
-    const next = (sentObs[name] || []).map(item => {
-      const text = obsText(item).trim();
-      if (!text) return null;
-      let at = item && typeof item === 'object' ? item.at : '';
-      const sameDay = own.some(prev => String(prev).slice(0, 10) === String(at).slice(0, 10));
-      if (!obsFits(at) || sameDay || (at && used[at])) {
-        at = pickObsTime(name, own.length, own, used);
-        changed = true;
-      }
-      own.push(at);
-      used[at] = true;
-      return { text: text, at: at };
-    }).filter(Boolean);
-    sentObs[name] = next;
-  });
-  if (changed) saveSent();
-}
+function stampObs() {}
 function obsWhen(iso) {
   const d = new Date(iso);
   const day = d.toLocaleDateString('es-CR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Costa_Rica' });
@@ -1726,9 +1699,6 @@ function applyFinalDates() {
         if (marked) { r.kind = 'final'; changed = true; }
       }
       if (r.kind !== 'final') return;
-      if (crDay(r.at) === day) return;
-      r.at = day + 'T18:00:00.000Z';
-      changed = true;
     });
   });
   return changed;
@@ -3960,9 +3930,9 @@ function holds(row) {
   return (row.max === 8 && row.n >= 6) || (row.max === 5 && row.n >= 4);
 }
 const CLASS_STEP = {
-  link: 'En el aula, una instrucción de dos pasos: first y then.',
-  ideas: 'En el aula, una idea y un ejemplo. El crayón perdido y cómo lo encuentra el grupo.',
-  ps: 'En el aula, dos niños quieren el mismo juguete. Problema, una razón y el siguiente paso.',
+  link: 'Una secuencia de dos pasos: first y then.',
+  ideas: 'Una idea y un ejemplo.',
+  ps: 'Un problema, una razón y el siguiente paso.',
   sce: 'Antes de hablar, nombra quién pide y qué está en juego.',
   rsp: 'Una pregunta de un niño. Se mide el silencio antes de que ella empiece, contra 200 ms, 500 a 700 ms y 1.200 ms.',
   imp: 'La pintura se derrama. La pregunta no estaba ensayada y ella sigue.',
@@ -4008,7 +3978,7 @@ function privateBrief(s) {
     steps.push('<li><b>Tiempo real.</b> La observación dice que aún traduce y no genera en tiempo real. No hay milisegundos guardados. Se miden en la siguiente sesión.</li>');
   }
   if (/tiempos|phrasal|prefij|sufij/i.test(note)) {
-    steps.push('<li><b>Tiempos, phrasals y prefijos.</b> Están escritos en la observación y no tienen número en esta evaluación. La siguiente sesión trabaja un verbo irregular y un verbo en -ed que ella usa en el aula, y ahí se marca Escogencia de palabra.</li>');
+    steps.push('<li><b>Tiempos, phrasals y prefijos.</b> Están escritos en la observación y no tienen número en esta evaluación. La siguiente sesión trabaja un verbo irregular y un verbo en -ed, y ahí se marca Escogencia de palabra.</li>');
   }
   return '<section class="owner"><h2>Para la dueña</h2><p>'+who+'</p><p class="who">'+esc(obsWhen(rec.at))+'</p><p class="peso">'+w.pct+'%</p><p>'+esc(bits.join(' · ')+'. ')+esc(open)+' Cada línea pesa igual, llevada a la misma escala: el oral sobre 5 y el resto sobre 8. El porcentaje es el promedio de esas líneas. No es una nota nueva.</p><h2>Perfil</h2><p>'+profile+' El informe se queda en lo marcado.</p>'+(high.length ? '<h2>Lo que sostiene</h2><ul>'+high.map(function (row) { return '<li><b>'+esc(row.name)+' '+row.n+'/'+row.max+'.</b> '+esc(row.say)+'</li>'; }).join('')+'</ul>' : '')+(low.length ? '<h2>Lo que baja</h2><ul>'+low.map(function (row) { return '<li><b>'+esc(row.name)+' '+row.n+'/'+row.max+'.</b> '+esc(row.say)+'</li>'; }).join('')+'</ul>' : '')+(note ? '<h2>Observación guardada</h2><p>'+esc(note)+'</p>' : '')+'<h2>Estrategia</h2><ol>'+steps.join('')+'</ol></section>';
 }
@@ -4806,7 +4776,7 @@ function snapshot() {
   const mean = vals.length ? Math.round((vals.reduce((a,b)=>a+b,0) / vals.length) * 10) / 10 : null;
   return {
     id: String(Date.now()),
-    at: pairThursday(s.name) ? nowInWindowAt() : new Date().toISOString(),
+    at: nowInWindowAt(),
     prueba: ed.prueba || '',
     scores: Object.assign({}, ed.scores),
     obs: ed.obs,
@@ -4899,8 +4869,7 @@ function saveDraft() {
       saved = saveLib();
     } else {
       snap.kind = ed.isFinal ? 'final' : 'avance';
-      if (pairThursday(students[current].name)) snap.at = nowInWindowAt();
-      else if (ed.isFinal && FINAL_DAY[students[current].name]) snap.at = FINAL_DAY[students[current].name] + 'T18:00:00.000Z';
+      snap.at = nowInWindowAt();
       saved = store(snap);
       if (privatePerson(students[current])) linkPrivateNote(students[current], snap.obs, snap.at);
     }
@@ -5338,9 +5307,7 @@ document.body.addEventListener('click', e => {
     if (!text) return;
     const name = students[current].name;
     if (!sentObs[name]) sentObs[name] = [];
-    const at = pairThursday(name)
-      ? nowInWindowAt()
-      : (privatePerson(students[current]) ? new Date().toISOString() : nextObsSlot(name, sentObs[name].map(item => item && item.at).filter(Boolean)));
+    const at = nowInWindowAt();
     sentObs[name].push({ text: text, at: at });
     if (students[current]) students[current].note = text;
     saveSent();
