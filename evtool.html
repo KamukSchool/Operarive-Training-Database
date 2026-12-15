@@ -2859,7 +2859,7 @@ function onePerDay(list) {
   return out;
 }
 function danielaPesoBlock(s) {
-  if (!s || operativeKey(s.name) !== 'daniela azofeifa') return '';
+  if (!s || !teacherOf(s)) return '';
   const rows = privateLib(s).filter(function (r) { return r && r.scores && pesoOf(r.scores).pct != null; });
   rows.sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
   const rec = rows.length ? rows[rows.length - 1] : null;
@@ -3045,7 +3045,7 @@ function informeView(s) {
     savedEvalCards(s)+
     extraCards+
     (kamukReport ? '<h2>Los cuatro meses</h2>'+timeline : (evals.length ? '<h2>'+esc(!lastEv || lastEv === firstEv ? (firstEv ? when(firstEv.at, true) : '') : when(firstEv.at, true)+' al '+when(lastEv.at, true))+'</h2>'+timeline : ''))+
-    (operativeKey(s.name) === 'daniela azofeifa' ? danielaPesoBlock(s) : (teacher ? '' : '<h2>Otra nota, otra escala</h2><div class="other">El promedio de sus materias en el curso es <b>'+(s.prom || '—')+'</b>. Esa cifra no es el '+close+'. El '+close+' de 25 es solo el inglés hablado de esta prueba.</div>'))+
+    (teacher ? danielaPesoBlock(s) : '<h2>Otra nota, otra escala</h2><div class="other">El promedio de sus materias en el curso es <b>'+(s.prom || '—')+'</b>. Esa cifra no es el '+close+'. El '+close+' de 25 es solo el inglés hablado de esta prueba.</div>')+
     vidHtml+
     '<p>'+esc((function () {
       if (kamukReport) return queSignifica(shown);
