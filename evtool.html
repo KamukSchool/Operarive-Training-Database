@@ -575,6 +575,7 @@
     </label>
     <button type="button" class="gen" id="go-students">Reporte de estudiante</button>
     <button type="button" class="edit" id="go-group" hidden>Reporte de grupo</button>
+    <button type="button" class="gen" id="go-teach" hidden>Reporte general</button>
     <button type="button" class="gen" id="go-people">Agregar persona</button>
     <button type="button" class="edit imp-open" id="go-import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>Importar estudiantes</button>
     <div class="stats" hidden>
@@ -1602,6 +1603,7 @@ let current = 0;
 let videoOpening = true;
 let informeOn = false;
 let groupOn = true;
+let teachOn = false;
 let listHidden = false;
 let bandOn = '';
 let execOn = false;
@@ -3374,6 +3376,62 @@ function groupView() {
     '<div class="counts">'+chips+back+'</div>'+
     '<div class="scale'+(bandOn?' one':'')+'">'+blocks+'</div></article>';
 }
+function teachingProject() {
+  const p = allProjects().find(function (x) { return x.id === project; });
+  return !!(p && /kamuk\s*teaching/i.test(String(p.name || '')));
+}
+const TEACH_FOOT = [
+  'Después de analizar el nivel de fluidez de las profesoras, se concluye que en conocimiento y comprensión están muy bien. Sin embargo, no pueden generar una idea completa sin traducirla de forma parcial o total. Necesitan ayuda para recuperarse de una pregunta, tardan mucho en responder y no escogen bien las palabras, los tiempos verbales ni las preposiciones. El nulo uso de conectores, phrasal verbs, prefijos y sufijos debilita bastante su capacidad de comunicarse de forma correcta.',
+  'Si bien es preescolar y el inglés que usan es básico, los niños aprenden más en esta etapa que en las posteriores. Por eso es imperativo que, desde niños, sus profesoras les hablen solo inglés y que ellos las escuchen hablar solo inglés. Para el español basta con el que sus padres les dan en casa.',
+  'Preescolar, junto con elementary, es la etapa que define cómo van a hablar ambos idiomas y su nivel de inmersión a futuro.',
+  'Se recomienda un programa hecho a la medida para que estas docentes mejoren su fluidez en un lapso no mayor a seis meses. El trabajo se hace con ejercicios y rutinas específicas que formen patrones de conversación, y con escenarios diseñados para que practiquen el class delivering y el inglés al mismo tiempo. Se apoya con materiales, de preferencia IA y simuladores, con ejercicios armados para atacar las áreas personales de cada una.',
+  'No se recomienda un curso genérico. Ocho meses en el TEC demuestran que el inglés no es el problema. El problema es la falta de práctica y de corrección personalizada en el momento. Necesitan un coach personalizado.',
+  'Las áreas personales, dentro del mismo programa:',
+  'Daniela necesita generar la idea en el momento, sin traducir. También conectores, tiempos irregulares y los terminados en -ed, phrasal verbs, prefijos y sufijos, y recuperación cuando hay presión.',
+  'Adriana necesita encontrar la palabra sin ayuda, coordinar la idea, usar conectores y tiempos verbales, recuperarse sola y explicar la salida, no solo nombrarla.'
+];
+function teachingGeneralView() {
+  const people = students.filter(function (s) { return s && inProject(s); }).slice().sort(function (a, b) {
+    const rank = function (s) {
+      const n = operativeKey(s.name);
+      if (n === 'daniela azofeifa') return 0;
+      if (n === 'adriana hernandez' || n === 'adirna hernandez' || n === 'adriana azofeifa') return 1;
+      return 2;
+    };
+    const d = rank(a) - rank(b);
+    return d || String(a.name).localeCompare(String(b.name), 'es');
+  });
+  const blocks = people.map(function (s) {
+    const rows = privateLib(s).slice().sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
+    const oralRows = rows.filter(function (r) { return oralSumOf(r) != null; });
+    const last = oralRows.length ? oralRows[oralRows.length - 1] : null;
+    const oral = last ? oralSumOf(last) : null;
+    const scored = rows.filter(function (r) { return r && r.scores && pesoOf(r.scores).pct != null; });
+    const pesoRec = scored.length ? scored[scored.length - 1] : null;
+    const peso = pesoRec ? pesoOf(pesoRec.scores) : null;
+    const pairs = last && last.scores ? kpis.map(function (c) { return [c.name, Number(last.scores[c.id])]; }) : null;
+    const five = pairs && pairs.every(function (p) { return p[1] >= 1 && p[1] <= 5; }) ? pairs : null;
+    const say = teacherOf(s) ? teacherSay : ahoraSay;
+    const bars = five ? five.map(function (p) {
+      return '<div class="kp"><div class="kn">'+p[0]+'</div><div class="kb"><i style="width:'+(Number(p[1])*20)+'%"></i></div><div class="kv">'+p[1]+'<small>/5</small></div><div class="kt">'+esc(say(p[0], p[1]))+'</div></div>';
+    }).join('')+'<div class="sum">'+five.map(function (x) { return x[1]; }).join(' + ')+' = '+oral+'</div>' : '';
+    const who = teacherOf(s) ? 'Profesora de preescolar' : (privateRole(s) || '');
+    const whenLine = last ? when(last.at, true) : (pesoRec ? when(pesoRec.at, true) : '');
+    const score = oral != null
+      ? '<div class="score"><b>'+oral+'</b><span>de 25<br>'+bandOfReport(oral)+'</span></div>'
+      : '<p class="empty">Sin evaluación oral.</p>';
+    const pesoLine = peso && peso.pct != null
+      ? '<p>Peso '+(Math.round(peso.pct * 10) / 10).toFixed(1)+'% · '+peso.have+' de '+peso.need+' líneas'+(pesoRec && pesoRec.at ? ' · '+when(pesoRec.at, true) : '')+'.</p>'
+      : '';
+    return '<h2>'+esc(teacherOf(s) ? teacherName(s) : s.name)+'</h2>'+(who ? '<p class="who">'+esc(who)+(whenLine ? ' · '+esc(whenLine) : '')+'</p>' : '')+score+bars+pesoLine;
+  }).join('');
+  const foot = TEACH_FOOT.map(function (p) { return '<p>'+esc(p)+'</p>'; }).join('');
+  return '<article class="informe"><div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Reporte general</span><div class="share"><button type="button" class="edit" id="teach-back">Volver</button></div></div>'+
+    '<h1>'+esc(projectName(project))+'</h1>'+
+    (blocks || '<p class="empty">Aún no hay personas en este proyecto.</p>')+
+    foot+
+    '</article>';
+}
 let hold = null;
 let placeKey = '';
 let placeGen = 0;
@@ -3986,6 +4044,7 @@ function render() {
   const bodyEl = document.querySelector('.body');
   const goStudents = document.getElementById('go-students');
   const goGroup = document.getElementById('go-group');
+  const goTeach = document.getElementById('go-teach');
   const stats = document.querySelector('.stats');
   const crumb = document.getElementById('crumb');
   const kamuk = project === 'kamuk';
@@ -3997,6 +4056,7 @@ function render() {
     if (stats) stats.hidden = true;
     if (goStudents) goStudents.hidden = true;
     if (goGroup) goGroup.hidden = true;
+    if (goTeach) goTeach.hidden = true;
     if (bodyEl) { bodyEl.classList.add('solo'); bodyEl.classList.remove('rail'); }
     form.innerHTML = personFichaView();
     putHold();
@@ -4007,6 +4067,7 @@ function render() {
     if (stats) stats.hidden = true;
     if (goStudents) goStudents.hidden = true;
     if (goGroup) goGroup.hidden = true;
+    if (goTeach) goTeach.hidden = true;
     if (bodyEl) { bodyEl.classList.add('solo'); bodyEl.classList.remove('rail'); }
     form.innerHTML = peopleView();
     putHold();
@@ -4018,6 +4079,7 @@ function render() {
   if (!kamuk && !privado && !muniLive && !custom) {
     if (goStudents) goStudents.hidden = true;
     if (goGroup) goGroup.hidden = true;
+    if (goTeach) goTeach.hidden = true;
     if (bodyEl) { bodyEl.classList.add('solo'); bodyEl.classList.remove('rail'); }
     if (project === 'muni') {
       form.innerHTML = informeOn
@@ -4031,6 +4093,8 @@ function render() {
     return;
   }
   if (privado || project === 'muni' || custom) groupOn = false;
+  const teaching = teachingProject();
+  if (!teaching) teachOn = false;
   if (!students[current] || !inProject(students[current])) {
     const i = students.findIndex(inProject);
     if (i >= 0) current = i;
@@ -4039,6 +4103,7 @@ function render() {
   const listProject = privado || project === 'muni' || custom;
   if (goStudents) goStudents.hidden = listProject || !groupOn;
   if (goGroup) goGroup.hidden = listProject || groupOn;
+  if (goTeach) goTeach.hidden = !teaching || teachOn;
   if (bodyEl) {
     bodyEl.classList.toggle('solo', groupOn);
     bodyEl.classList.toggle('rail', !groupOn && listHidden);
@@ -4048,6 +4113,12 @@ function render() {
   if (kamuk) paintKamukStats();
   if (groupOn) {
     form.innerHTML = execOn ? executiveReportView() : groupView();
+    putHold();
+    return;
+  }
+  if (teachOn && teaching) {
+    if (bodyEl) { bodyEl.classList.add('solo'); bodyEl.classList.remove('rail'); }
+    form.innerHTML = teachingGeneralView();
     putHold();
     return;
   }
@@ -5002,8 +5073,8 @@ document.getElementById('project').addEventListener('change', e => {
   stopPeopleCam();
   project = e.target.value;
   fichaMove = '';
-  if (project === 'kamuk') { groupOn = true; bandOn = ''; informeOn = false; execOn = false; openId = null; }
-  else if (project) { groupOn = false; bandOn = ''; informeOn = false; openId = null; viewMode = 'eval'; }
+  if (project === 'kamuk') { groupOn = true; teachOn = false; bandOn = ''; informeOn = false; execOn = false; openId = null; }
+  else if (project) { groupOn = false; teachOn = false; bandOn = ''; informeOn = false; openId = null; viewMode = 'eval'; }
   render();
 });
 document.body.addEventListener('keydown', e => {
@@ -5123,6 +5194,7 @@ document.body.addEventListener('click', e => {
     tab = '';
     viewMode = 'eval';
     informeOn = false;
+    teachOn = false;
     renderList();
     render();
     const opened = edits[next];
@@ -5142,7 +5214,9 @@ document.body.addEventListener('click', e => {
   if (t) { tab = t.dataset.tab; render(); return; }
   if (e.target.id === 'list-toggle') { listHidden = !listHidden; render(); return; }
   if (e.target.id === 'go-students') { groupOn = false; bandOn = ''; render(); return; }
-  if (e.target.id === 'go-group') { groupOn = true; bandOn = ''; informeOn = false; execOn = false; openId = null; render(); return; }
+  if (e.target.id === 'go-group') { groupOn = true; teachOn = false; bandOn = ''; informeOn = false; execOn = false; openId = null; render(); return; }
+  if (e.target.closest('#go-teach')) { teachOn = true; groupOn = false; informeOn = false; execOn = false; openId = null; viewMode = 'eval'; render(); return; }
+  if (e.target.closest('#teach-back')) { teachOn = false; render(); return; }
   const bandBtn = e.target.closest('[data-band]');
   if (bandBtn && groupOn) { bandOn = bandOn === bandBtn.dataset.band ? '' : bandBtn.dataset.band; render(); return; }
   if (e.target.id === 'all-bands') { bandOn = ''; render(); return; }
