@@ -2577,25 +2577,21 @@ function videoFileOf(video) {
   }
   return Promise.resolve(null);
 }
+function mailToOf(s) {
+  const raw = String((s && s.contact) || '');
+  const hit = raw.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  return hit ? hit[0] : '';
+}
 function sendInformeMail(s) {
+  const from = 'info@studioinfinitycr.com';
   const subject = 'Informe de inglés · ' + s.name;
-  const video = studentVideo(s);
-  const text = informeText(s) + (video && video.name ? '\n\nVideo: ' + video.name : '');
-  videoFileOf(video).then(function (file) {
-    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-      navigator.share({ files: [file], title: subject, text: text }).catch(function () {});
-      return;
-    }
-    if (file) {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(file);
-      a.download = file.name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    }
-    window.location.href = 'mailto:info@studioinfinitycr.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
-  });
+  const text = informeText(s);
+  const to = mailToOf(s);
+  const url = 'https://mail.google.com/mail/?view=cm&fs=1&authuser=' + encodeURIComponent(from) +
+    (to ? '&to=' + encodeURIComponent(to) : '') +
+    '&su=' + encodeURIComponent(subject) +
+    '&body=' + encodeURIComponent(text);
+  window.open(url, '_blank', 'noopener');
 }
 function primerNombre(name) {
   const p = String(name).split(' ');
@@ -5241,7 +5237,7 @@ document.body.addEventListener('click', e => {
   if (e.target.id === 'all-bands') { bandOn = ''; render(); return; }
   if (e.target.id === 'exec-open') { execOn = true; render(); return; }
   if (e.target.id === 'exec-back') { execOn = false; render(); return; }
-  if (e.target.id === 'send-mail' && students[current]) { sendInformeMail(students[current]); return; }
+  if (e.target.closest('#send-mail') && students[current]) { sendInformeMail(students[current]); return; }
   if (e.target.id === 'informe') { informeOn = true; openId = null; viewMode = 'eval'; render(); return; }
   if (e.target.id === 'informe-back') { informeOn = false; render(); return; }
   const finalBox = document.getElementById('final-box');
