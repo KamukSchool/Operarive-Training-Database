@@ -3393,69 +3393,58 @@ const TEACH_FOOT = [
   'Adriana necesita encontrar la palabra sin ayuda, coordinar la idea, usar conectores y tiempos verbales, recuperarse sola y explicar la salida, no solo nombrarla.'
 ];
 function teachingGeneralView() {
-  const measured = [];
-  students.filter(function (s) { return s && inProject(s); }).forEach(function (s) {
-    const lib = privateLib(s).slice().sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
-    const oralRows = lib.filter(function (r) { return oralSumOf(r) != null; });
-    const last = oralRows.length ? oralRows[oralRows.length - 1] : null;
-    if (!last) return;
-    const close = oralSumOf(last);
-    const pairs = kpis.map(function (c) { return [c.name, Number(last.scores[c.id])]; });
-    const ok = pairs.every(function (p) { return p[1] >= 1 && p[1] <= 5; });
-    const oral = ok ? pairs.reduce(function (a, p) { return a + p[1]; }, 0) : close;
-    const start = oralRows.length > 1 ? oralSumOf(oralRows[0]) : null;
-    measured.push({
-      name: teacherOf(s) ? teacherName(s) : s.name,
-      close: oral,
-      band: bandOfReport(oral),
-      marks: ok ? pairs.map(function (p) { return p[1]; }).join(' · ') : '',
-      next: oral === 10 ? 'A2' : oral === 15 ? 'B1' : oral === 20 ? 'B2' : '',
-      gain: start != null ? oral - start : 0,
-      at: last.at
-    });
-  });
-  const order = ['A1', 'A2', 'B1', 'B2'];
-  const range = { A1: 'Hasta 10', A2: 'De 11 a 15', B1: 'De 16 a 20', B2: 'De 21 a 25' };
-  const counts = order.map(function (name) { return measured.filter(function (r) { return r.band === name; }).length; });
-  const shown = bandOn ? order.filter(function (name) { return name === bandOn; }) : order;
   const rank = function (name) {
     const n = operativeKey(name);
     if (n === 'daniela azofeifa') return 0;
     if (n === 'adriana hernandez' || n === 'adirna hernandez' || n === 'adriana azofeifa') return 1;
     return 2;
   };
+  const people = [];
+  students.filter(function (s) { return s && inProject(s); }).forEach(function (s) {
+    const lib = privateLib(s).slice().sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
+    const oralRows = lib.filter(function (r) { return oralSumOf(r) != null; });
+    const last = oralRows.length ? oralRows[oralRows.length - 1] : null;
+    if (!last) return;
+    const pairs = kpis.map(function (c) { return [c.name, Number(last.scores[c.id])]; });
+    const ok = pairs.every(function (p) { return p[1] >= 1 && p[1] <= 5; });
+    const oral = ok ? pairs.reduce(function (a, p) { return a + p[1]; }, 0) : oralSumOf(last);
+    people.push({
+      s: s,
+      name: teacherOf(s) ? teacherName(s) : s.name,
+      close: oral,
+      band: bandOfReport(oral),
+      pairs: ok ? pairs : null,
+      at: last.at
+    });
+  });
+  people.sort(function (a, b) { return rank(a.name) - rank(b.name) || a.name.localeCompare(b.name, 'es'); });
   let headAt = '';
-  measured.forEach(function (r) { if (!headAt || new Date(r.at) > new Date(headAt)) headAt = r.at; });
+  people.forEach(function (r) { if (!headAt || new Date(r.at) > new Date(headAt)) headAt = r.at; });
   const headDate = headAt ? when(headAt, true) : '';
-  const blocks = shown.map(function (name) {
-    const list = measured.filter(function (r) { return r.band === name; }).sort(function (a, b) { return b.close - a.close || a.name.localeCompare(b.name, 'es'); });
-    const body = list.length
-      ? '<table><tr><th>Profesora</th><th>Cierre</th><th></th></tr>'+list.map(function (r) {
-          const bubble = r.gain ? '<b class="moved">'+(r.gain > 0 ? '+' : '−')+Math.abs(r.gain)+'</b>' : '';
-          return '<tr class="'+(r.next ? 'near' : '')+'"><td>'+esc(r.name)+bubble+'</td><td class="n">'+r.close+'</td><td>'+[r.marks, r.next ? 'A 1 punto de '+r.next : ''].filter(Boolean).join(' · ')+'</td></tr>';
-        }).join('')+'</table>'
-      : '<p>Nadie está en esta banda.</p>';
-    return '<div class="band g-'+name.toLowerCase()+'"><em>'+range[name]+'</em><h3>'+name+'</h3>'+body+'</div>';
+  const hcClass = { A1: 'b1', A2: 'c1', B1: 'b1', B2: 'b2' };
+  const hero = people.map(function (r) {
+    return '<div class="hc '+(hcClass[r.band] || 'b1')+'"><span>'+esc(r.name)+'</span><div class="row"><b>'+r.close+'</b><em>'+esc(r.band)+'</em></div><small>'+esc(when(r.at, true))+'</small></div>';
   }).join('');
-  const chips = order.map(function (name, i) {
-    return '<button type="button" class="c-'+name.toLowerCase()+(bandOn===name?' on':'')+'" data-band="'+name+'">'+name+' '+counts[i]+'</button>';
+  const present = {};
+  people.forEach(function (r) { present[r.band] = true; });
+  const bandCards = [['A2', 'De 11 a 15'], ['B1', 'De 16 a 20'], ['B2', 'De 21 a 25']].map(function (row) {
+    const here = !!present[row[0]];
+    return '<div class="band g-'+row[0].toLowerCase()+(here ? ' here' : '')+'"><em>'+row[1]+'</em><h3>'+row[0]+'</h3><p>'+esc(teacherBandText(row[0]))+'</p>'+(here ? '<span class="tagq">Banda actual</span>' : '')+'</div>';
   }).join('');
-  const back = bandOn ? '<button type="button" class="all" id="all-bands">Todas las bandas</button>' : '';
-  const n = bandOn ? counts[order.indexOf(bandOn)] : 0;
-  const title = bandOn ? bandOn : projectName(project);
-  const ordered = measured.slice().sort(function (a, b) { return rank(a.name) - rank(b.name) || a.name.localeCompare(b.name, 'es'); });
-  const lead = ordered.length
-    ? ordered.map(function (r) { return r.name+' está en '+r.band+' con '+r.close+' de 25'; }).join('. ')+'.'
-    : 'Aún no hay una evaluación oral.';
-  const who = bandOn
-    ? (n ? n+' '+(n===1?'profesora':'profesoras') : 'Nadie en esta banda')+' · '+range[bandOn]+'. Al cierre.'
-    : 'Dónde está cada una al cierre.';
-  const crumb = document.getElementById('crumb');
-  if (crumb) crumb.textContent = projectName(project)+(headDate ? ' · '+headDate : '');
+  const blocks = people.map(function (r) {
+    const bars = r.pairs ? r.pairs.map(function (p) {
+      return '<div class="kp"><div class="kn">'+esc(p[0])+'</div><div class="kb"><i style="width:'+(Number(p[1]) * 20)+'%"></i></div><div class="kv">'+p[1]+'<small>/5</small></div><div class="kt">'+esc(teacherSay(p[0], p[1]))+'</div></div>';
+    }).join('')+'<div class="sum">'+r.pairs.map(function (x) { return x[1]; }).join(' + ')+' = '+r.close+'</div>' : '';
+    return '<h2>'+esc(r.name)+'</h2><p class="who">'+esc(when(r.at, true))+'</p><div class="score"><b>'+r.close+'</b><span>de 25<br>'+esc(r.band)+'</span></div>'+bars;
+  }).join('');
   const foot = TEACH_FOOT.map(function (p) { return '<p>'+esc(p)+'</p>'; }).join('');
-  return '<article class="informe lit teach"><div class="exec-bar"><h1>'+esc(title)+'</h1><button type="button" class="gen" id="teach-back">Volver</button></div><p class="lead">'+esc(lead)+'</p><p class="who">'+esc(who)+'</p>'+
-    '<div class="counts">'+chips+back+'</div>'+
-    '<div class="scale'+(bandOn?' one':'')+'">'+blocks+'</div>'+
+  return '<article class="informe lit teach">'+
+    '<div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Informe ejecutivo</span><div class="share"><button type="button" class="edit" id="teach-back">Volver</button></div></div>'+
+    '<h1>'+esc(projectName(project))+'</h1>'+
+    '<p class="who">'+esc('Profesoras de preescolar'+(headDate ? ' · '+headDate : ''))+'</p>'+
+    (hero ? '<section class="hero">'+hero+'</section>' : '<p class="empty">Aún no hay una evaluación oral.</p>')+
+    '<div class="scale">'+bandCards+'</div>'+
+    blocks+
     '<div class="teach-foot">'+foot+'</div></article>';
 }
 let hold = null;
