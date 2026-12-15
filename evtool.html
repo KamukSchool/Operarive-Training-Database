@@ -507,8 +507,9 @@
   .informe.lit .band.g-b2 .moved { background: #fff; color: var(--blue-d); }
   .informe.lit .band.g-b2 tr.near td { background: rgba(255,255,255,.16); }
   .informe.teach .band.g-b2 p { color: rgba(255,255,255,.92); }
-  .informe.teach .teach-foot { margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--line); max-width: 680px; }
-  .informe.teach .teach-foot p { margin: 0 0 12px; padding: 14px 16px; line-height: 1.65; font-size: 16px; background: #FAF7FE; border-left: 4px solid #7C3AED; border-radius: 0 12px 12px 0; }
+  .informe.teach .hero { grid-template-columns: 1fr 1fr; }
+  .informe.teach .teach-foot { margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--line); }
+  .informe.teach .teach-foot p { margin: 0 0 12px; padding: 14px 16px; line-height: 1.55; background: #FAF7FE; border-left: 4px solid #7C3AED; border-radius: 0 12px 12px 0; }
   .c-a1 { background: #E7E1F0; color: #4B4458; }
   .c-a2 { background: #FFE0B8; color: #9A3412; }
   .c-b1 { background: #E4D4FF; color: #5B0FA8; }
@@ -3423,9 +3424,12 @@ function teachingGeneralView() {
   let headAt = '';
   people.forEach(function (r) { if (!headAt || new Date(r.at) > new Date(headAt)) headAt = r.at; });
   const headDate = headAt ? when(headAt, true) : '';
-  const hcClass = { A1: 'b1', A2: 'c1', B1: 'b1', B2: 'b2' };
+  const nextBand = { A1: 'A2', A2: 'B1', B1: 'B2', B2: 'C1' };
   const hero = people.map(function (r) {
-    return '<div class="hc '+(hcClass[r.band] || 'b1')+'"><span>'+esc(r.name)+'</span><div class="row"><b>'+r.close+'</b><em>'+esc(r.band)+'</em></div><small>'+esc(when(r.at, true))+'</small></div>';
+    const go = nextBand[r.band] || 'C1';
+    const here = '<div class="hc b2"><span>Aquí estamos</span><div class="row"><b>'+r.close+'</b><em>'+esc(r.band)+'</em></div><small>'+esc(r.name+' · '+when(r.at, true))+'</small></div>';
+    const there = '<div class="hc c1"><span>Para aquí vamos</span><div class="row"><b>'+esc(go)+'</b></div><small>'+esc(r.name+' · el siguiente tramo')+'</small></div>';
+    return here+there;
   }).join('');
   const present = {};
   people.forEach(function (r) { present[r.band] = true; });
