@@ -424,7 +424,8 @@
   .informe .band p { font-size:13px; margin:0; color:var(--muted); line-height:1.45; }
   .informe .band.here { background:var(--wash); border-color:var(--blue); box-shadow:0 0 0 3px rgba(124,58,237,.12); }
   .informe .band.here p { color:var(--ink); }
-  .informe .tagq { position:absolute; top:-10px; left:12px; background:var(--grad); color:#fff; font-size:11px; font-weight:700; padding:2px 10px; border-radius:99px; }
+  .informe .band:has(.tagq) { padding-top: 34px; }
+  .informe .tagq { position:absolute; top:10px; left:12px; z-index:1; background:var(--grad); color:#fff; font-size:11px; font-weight:700; padding:2px 10px; border-radius:99px; }
   .informe .compbox { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin: 0 0 8px; }
   .informe .compbox table { margin: 0; font-size: 13px; }
   .informe .compbox th { background: #FAF7FE; color: var(--blue-d); padding: 8px 10px; }
