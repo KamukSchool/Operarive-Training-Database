@@ -3432,10 +3432,20 @@ function teachingGeneralView() {
     return '<div class="band g-'+row[0].toLowerCase()+(here ? ' here' : '')+'"><em>'+row[1]+'</em><h3>'+row[0]+'</h3><p>'+esc(teacherBandText(row[0]))+'</p>'+(here ? '<span class="tagq">Banda actual</span>' : '')+'</div>';
   }).join('');
   const blocks = people.map(function (r) {
+    const go = destinationBand(r.close, r.close);
     const bars = r.pairs ? r.pairs.map(function (p) {
       return '<div class="kp"><div class="kn">'+esc(p[0])+'</div><div class="kb"><i style="width:'+(Number(p[1]) * 20)+'%"></i></div><div class="kv">'+p[1]+'<small>/5</small></div><div class="kt">'+esc(teacherSay(p[0], p[1]))+'</div></div>';
     }).join('')+'<div class="sum">'+r.pairs.map(function (x) { return x[1]; }).join(' + ')+' = '+r.close+'</div>' : '';
-    return '<h2>'+esc(r.name)+'</h2><p class="who">'+esc(when(r.at, true))+'</p><div class="score"><b>'+r.close+'</b><span>de 25<br>'+esc(r.band)+'</span></div>'+bars;
+    return '<h2>'+esc(r.name)+'</h2>'+
+      '<h2>Análisis</h2><p>'+esc(teacherAnalisis(r.band, go))+'</p>'+
+      '<h2>Qué significa</h2><p>'+esc(teacherBandText(r.band))+'</p>'+
+      '<div class="scale">'+[[ 'A2', 'De 11 a 15' ], [ 'B1', 'De 16 a 20' ], [ 'B2', 'De 21 a 25' ]].map(function (row) {
+        const here = row[0] === r.band;
+        return '<div class="band g-'+row[0].toLowerCase()+(here ? ' here' : '')+'"><em>'+row[1]+'</em><h3>'+row[0]+'</h3><p>'+esc(teacherBandText(row[0]))+'</p>'+(here ? '<span class="tagq">Banda actual</span>' : '')+'</div>';
+      }).join('')+'</div>'+
+      '<h2>Cuadro de referencia</h2>'+referenceChart(r.name, r.band, go, true, '', true)+
+      '<h2>'+esc(when(r.at, true))+'</h2><p class="who">'+esc(when(r.at))+'</p><div class="score"><b>'+r.close+'</b><span>de 25<br>'+esc(r.band)+'</span></div><p>'+esc(teacherMove(r.close, r.close, r.band))+'</p>'+bars+
+      danielaPesoBlock(r.s);
   }).join('');
   const foot = TEACH_FOOT.map(function (p) { return '<p>'+esc(p)+'</p>'; }).join('');
   return '<article class="informe lit teach">'+
