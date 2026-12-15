@@ -1960,7 +1960,7 @@ function listMark(s) {
     const last = rows[rows.length - 1];
     return { pct: isNaN(n) ? null : n, text: raw || null, sub: last ? when(last.at, true) : (s.company || '') };
   }
-  const rows = ((project === 'privado' || s.home === 'privado') ? privateLib(s) : (library[s.name] || [])).filter(function (r) {
+  const rows = privateLib(s).filter(function (r) {
     return r && r.scores && pesoOf(r.scores).pct != null;
   });
   rows.sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
@@ -2044,7 +2044,7 @@ function expoMeanOf(r) {
   return Math.round((vals.reduce(function (a, b) { return a + Number(b); }, 0) / vals.length) * 10) / 10;
 }
 function novRecord(s) {
-  const rows = (library[s.name] || []).filter(r => r && r.scores && (r.kind === 'avance' || r.kind === 'guardado' || r.kind === 'reporte'));
+  const rows = privateLib(s).filter(r => r && r.scores && (r.kind === 'avance' || r.kind === 'guardado' || r.kind === 'reporte'));
   rows.sort((a, b) => new Date(a.at) - new Date(b.at));
   for (let i = rows.length - 1; i >= 0; i--) {
     const scores = rows[i].scores;
@@ -2064,7 +2064,7 @@ function novFive(s) {
   return recordedFives(s).closeFive;
 }
 function finalRecord(s) {
-  return (library[s.name] || []).find(r => r && r.kind === 'final' && oralSumOf(r) != null) || null;
+  return privateLib(s).find(r => r && r.kind === 'final' && oralSumOf(r) != null) || null;
 }
 function fiveForMedia(s) {
   const fin = finalRecord(s);
@@ -2097,7 +2097,7 @@ function entryFive(s) {
   return null;
 }
 function julyFive(s) {
-  const row = (library[s.name] || []).find(r => r && r.id === 'medicion-2026-07-20' && r.edited);
+  const row = privateLib(s).find(r => r && r.id === 'medicion-2026-07-20' && r.edited);
   if (!row) return null;
   const src = row.kpis || {};
   const pairs = [['Ideas', Number(src.ig)], ['Estructura', Number(src.st)], ['Recuperación', Number(src.ra)], ['Resolución', Number(src.ps)], ['Respuesta', Number(src.r)]];
