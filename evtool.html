@@ -505,6 +505,8 @@
   .informe.lit .moved { display: inline-block; margin-left: 8px; border-radius: 99px; padding: 2px 8px; font-size: 11px; font-weight: 700; line-height: 1.35; background: var(--grad); color: #fff; vertical-align: middle; letter-spacing: 0; text-transform: none; }
   .informe.lit .band.g-b2 .moved { background: #fff; color: var(--blue-d); }
   .informe.lit .band.g-b2 tr.near td { background: rgba(255,255,255,.16); }
+  .informe.teach .band.g-b2 p { color: rgba(255,255,255,.92); }
+  .informe.teach .teach-foot { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); max-width: 920px; }
   .c-a1 { background: #E7E1F0; color: #4B4458; }
   .c-a2 { background: #FFE0B8; color: #9A3412; }
   .c-b1 { background: #E4D4FF; color: #5B0FA8; }
@@ -3416,11 +3418,19 @@ function teachingGeneralView() {
   const range = { A1: 'Hasta 10', A2: 'De 11 a 15', B1: 'De 16 a 20', B2: 'De 21 a 25' };
   const counts = order.map(function (name) { return measured.filter(function (r) { return r.band === name; }).length; });
   const shown = bandOn ? order.filter(function (name) { return name === bandOn; }) : order;
-  const headDate = measured.length ? when(measured[0].at, true) : '';
+  const rank = function (name) {
+    const n = operativeKey(name);
+    if (n === 'daniela azofeifa') return 0;
+    if (n === 'adriana hernandez' || n === 'adirna hernandez' || n === 'adriana azofeifa') return 1;
+    return 2;
+  };
+  let headAt = '';
+  measured.forEach(function (r) { if (!headAt || new Date(r.at) > new Date(headAt)) headAt = r.at; });
+  const headDate = headAt ? when(headAt, true) : '';
   const blocks = shown.map(function (name) {
     const list = measured.filter(function (r) { return r.band === name; }).sort(function (a, b) { return b.close - a.close || a.name.localeCompare(b.name, 'es'); });
     const body = list.length
-      ? '<table><tr><th>Profesora</th><th>'+esc(headDate || 'Medición')+'</th><th></th></tr>'+list.map(function (r) {
+      ? '<table><tr><th>Profesora</th><th>Cierre</th><th></th></tr>'+list.map(function (r) {
           const bubble = r.gain ? '<b class="moved">'+(r.gain > 0 ? '+' : '−')+Math.abs(r.gain)+'</b>' : '';
           return '<tr class="'+(r.next ? 'near' : '')+'"><td>'+esc(r.name)+bubble+'</td><td class="n">'+r.close+'</td><td>'+[r.marks, r.next ? 'A 1 punto de '+r.next : ''].filter(Boolean).join(' · ')+'</td></tr>';
         }).join('')+'</table>'
@@ -3433,14 +3443,20 @@ function teachingGeneralView() {
   const back = bandOn ? '<button type="button" class="all" id="all-bands">Todas las bandas</button>' : '';
   const n = bandOn ? counts[order.indexOf(bandOn)] : 0;
   const title = bandOn ? bandOn : projectName(project);
+  const ordered = measured.slice().sort(function (a, b) { return rank(a.name) - rank(b.name) || a.name.localeCompare(b.name, 'es'); });
+  const lead = ordered.length
+    ? ordered.map(function (r) { return r.name+' está en '+r.band+' con '+r.close+' de 25'; }).join('. ')+'.'
+    : 'Aún no hay una evaluación oral.';
   const who = bandOn
-    ? (n ? n+' '+(n===1?'profesora':'profesoras') : 'Nadie en esta banda')+' · '+range[bandOn]+'.'
-    : 'Dónde está cada una'+(headDate ? ' el '+headDate : '')+'.';
+    ? (n ? n+' '+(n===1?'profesora':'profesoras') : 'Nadie en esta banda')+' · '+range[bandOn]+'. Al cierre.'
+    : 'Dónde está cada una al cierre.';
+  const crumb = document.getElementById('crumb');
+  if (crumb) crumb.textContent = projectName(project)+(headDate ? ' · '+headDate : '');
   const foot = TEACH_FOOT.map(function (p) { return '<p>'+esc(p)+'</p>'; }).join('');
-  return '<article class="informe lit"><div class="exec-bar"><h1>'+esc(title)+'</h1><button type="button" class="gen" id="teach-back">Volver</button></div><p class="who">'+esc(who)+'</p>'+
+  return '<article class="informe lit teach"><div class="exec-bar"><h1>'+esc(title)+'</h1><button type="button" class="gen" id="teach-back">Volver</button></div><p class="lead">'+esc(lead)+'</p><p class="who">'+esc(who)+'</p>'+
     '<div class="counts">'+chips+back+'</div>'+
     '<div class="scale'+(bandOn?' one':'')+'">'+blocks+'</div>'+
-    foot+'</article>';
+    '<div class="teach-foot">'+foot+'</div></article>';
 }
 let hold = null;
 let placeKey = '';
