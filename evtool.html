@@ -3391,46 +3391,56 @@ const TEACH_FOOT = [
   'Adriana necesita encontrar la palabra sin ayuda, coordinar la idea, usar conectores y tiempos verbales, recuperarse sola y explicar la salida, no solo nombrarla.'
 ];
 function teachingGeneralView() {
-  const people = students.filter(function (s) { return s && inProject(s); }).slice().sort(function (a, b) {
-    const rank = function (s) {
-      const n = operativeKey(s.name);
-      if (n === 'daniela azofeifa') return 0;
-      if (n === 'adriana hernandez' || n === 'adirna hernandez' || n === 'adriana azofeifa') return 1;
-      return 2;
-    };
-    const d = rank(a) - rank(b);
-    return d || String(a.name).localeCompare(String(b.name), 'es');
-  });
-  const blocks = people.map(function (s) {
-    const rows = privateLib(s).slice().sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
-    const oralRows = rows.filter(function (r) { return oralSumOf(r) != null; });
+  const measured = [];
+  students.filter(function (s) { return s && inProject(s); }).forEach(function (s) {
+    const lib = privateLib(s).slice().sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
+    const oralRows = lib.filter(function (r) { return oralSumOf(r) != null; });
     const last = oralRows.length ? oralRows[oralRows.length - 1] : null;
-    const oral = last ? oralSumOf(last) : null;
-    const scored = rows.filter(function (r) { return r && r.scores && pesoOf(r.scores).pct != null; });
-    const pesoRec = scored.length ? scored[scored.length - 1] : null;
-    const peso = pesoRec ? pesoOf(pesoRec.scores) : null;
-    const pairs = last && last.scores ? kpis.map(function (c) { return [c.name, Number(last.scores[c.id])]; }) : null;
-    const five = pairs && pairs.every(function (p) { return p[1] >= 1 && p[1] <= 5; }) ? pairs : null;
-    const say = teacherOf(s) ? teacherSay : ahoraSay;
-    const bars = five ? five.map(function (p) {
-      return '<div class="kp"><div class="kn">'+p[0]+'</div><div class="kb"><i style="width:'+(Number(p[1])*20)+'%"></i></div><div class="kv">'+p[1]+'<small>/5</small></div><div class="kt">'+esc(say(p[0], p[1]))+'</div></div>';
-    }).join('')+'<div class="sum">'+five.map(function (x) { return x[1]; }).join(' + ')+' = '+oral+'</div>' : '';
-    const who = teacherOf(s) ? 'Profesora de preescolar' : (privateRole(s) || '');
-    const whenLine = last ? when(last.at, true) : (pesoRec ? when(pesoRec.at, true) : '');
-    const score = oral != null
-      ? '<div class="score"><b>'+oral+'</b><span>de 25<br>'+bandOfReport(oral)+'</span></div>'
-      : '<p class="empty">Sin evaluación oral.</p>';
-    const pesoLine = peso && peso.pct != null
-      ? '<p>Peso '+(Math.round(peso.pct * 10) / 10).toFixed(1)+'% · '+peso.have+' de '+peso.need+' líneas'+(pesoRec && pesoRec.at ? ' · '+when(pesoRec.at, true) : '')+'.</p>'
-      : '';
-    return '<h2>'+esc(teacherOf(s) ? teacherName(s) : s.name)+'</h2>'+(who ? '<p class="who">'+esc(who)+(whenLine ? ' · '+esc(whenLine) : '')+'</p>' : '')+score+bars+pesoLine;
+    if (!last) return;
+    const close = oralSumOf(last);
+    const pairs = kpis.map(function (c) { return [c.name, Number(last.scores[c.id])]; });
+    const ok = pairs.every(function (p) { return p[1] >= 1 && p[1] <= 5; });
+    const oral = ok ? pairs.reduce(function (a, p) { return a + p[1]; }, 0) : close;
+    const start = oralRows.length > 1 ? oralSumOf(oralRows[0]) : null;
+    measured.push({
+      name: teacherOf(s) ? teacherName(s) : s.name,
+      close: oral,
+      band: bandOfReport(oral),
+      marks: ok ? pairs.map(function (p) { return p[1]; }).join(' · ') : '',
+      next: oral === 10 ? 'A2' : oral === 15 ? 'B1' : oral === 20 ? 'B2' : '',
+      gain: start != null ? oral - start : 0,
+      at: last.at
+    });
+  });
+  const order = ['A1', 'A2', 'B1', 'B2'];
+  const range = { A1: 'Hasta 10', A2: 'De 11 a 15', B1: 'De 16 a 20', B2: 'De 21 a 25' };
+  const counts = order.map(function (name) { return measured.filter(function (r) { return r.band === name; }).length; });
+  const shown = bandOn ? order.filter(function (name) { return name === bandOn; }) : order;
+  const headDate = measured.length ? when(measured[0].at, true) : '';
+  const blocks = shown.map(function (name) {
+    const list = measured.filter(function (r) { return r.band === name; }).sort(function (a, b) { return b.close - a.close || a.name.localeCompare(b.name, 'es'); });
+    const body = list.length
+      ? '<table><tr><th>Profesora</th><th>'+esc(headDate || 'Medición')+'</th><th></th></tr>'+list.map(function (r) {
+          const bubble = r.gain ? '<b class="moved">'+(r.gain > 0 ? '+' : '−')+Math.abs(r.gain)+'</b>' : '';
+          return '<tr class="'+(r.next ? 'near' : '')+'"><td>'+esc(r.name)+bubble+'</td><td class="n">'+r.close+'</td><td>'+[r.marks, r.next ? 'A 1 punto de '+r.next : ''].filter(Boolean).join(' · ')+'</td></tr>';
+        }).join('')+'</table>'
+      : '<p>Nadie está en esta banda.</p>';
+    return '<div class="band g-'+name.toLowerCase()+'"><em>'+range[name]+'</em><h3>'+name+'</h3>'+body+'</div>';
   }).join('');
+  const chips = order.map(function (name, i) {
+    return '<button type="button" class="c-'+name.toLowerCase()+(bandOn===name?' on':'')+'" data-band="'+name+'">'+name+' '+counts[i]+'</button>';
+  }).join('');
+  const back = bandOn ? '<button type="button" class="all" id="all-bands">Todas las bandas</button>' : '';
+  const n = bandOn ? counts[order.indexOf(bandOn)] : 0;
+  const title = bandOn ? bandOn : projectName(project);
+  const who = bandOn
+    ? (n ? n+' '+(n===1?'profesora':'profesoras') : 'Nadie en esta banda')+' · '+range[bandOn]+'.'
+    : 'Dónde está cada una'+(headDate ? ' el '+headDate : '')+'.';
   const foot = TEACH_FOOT.map(function (p) { return '<p>'+esc(p)+'</p>'; }).join('');
-  return '<article class="informe"><div class="brandline">'+LOGO+'<b>EVTOOL</b><span class="tag">Reporte general</span><div class="share"><button type="button" class="edit" id="teach-back">Volver</button></div></div>'+
-    '<h1>'+esc(projectName(project))+'</h1>'+
-    (blocks || '<p class="empty">Aún no hay personas en este proyecto.</p>')+
-    foot+
-    '</article>';
+  return '<article class="informe lit"><div class="exec-bar"><h1>'+esc(title)+'</h1><button type="button" class="gen" id="teach-back">Volver</button></div><p class="who">'+esc(who)+'</p>'+
+    '<div class="counts">'+chips+back+'</div>'+
+    '<div class="scale'+(bandOn?' one':'')+'">'+blocks+'</div>'+
+    foot+'</article>';
 }
 let hold = null;
 let placeKey = '';
@@ -5215,10 +5225,10 @@ document.body.addEventListener('click', e => {
   if (e.target.id === 'list-toggle') { listHidden = !listHidden; render(); return; }
   if (e.target.id === 'go-students') { groupOn = false; bandOn = ''; render(); return; }
   if (e.target.id === 'go-group') { groupOn = true; teachOn = false; bandOn = ''; informeOn = false; execOn = false; openId = null; render(); return; }
-  if (e.target.closest('#go-teach')) { teachOn = true; groupOn = false; informeOn = false; execOn = false; openId = null; viewMode = 'eval'; render(); return; }
+  if (e.target.closest('#go-teach')) { teachOn = true; groupOn = false; bandOn = ''; informeOn = false; execOn = false; openId = null; viewMode = 'eval'; render(); return; }
   if (e.target.closest('#teach-back')) { teachOn = false; render(); return; }
   const bandBtn = e.target.closest('[data-band]');
-  if (bandBtn && groupOn) { bandOn = bandOn === bandBtn.dataset.band ? '' : bandBtn.dataset.band; render(); return; }
+  if (bandBtn && (groupOn || teachOn)) { bandOn = bandOn === bandBtn.dataset.band ? '' : bandBtn.dataset.band; render(); return; }
   if (e.target.id === 'all-bands') { bandOn = ''; render(); return; }
   if (e.target.id === 'exec-open') { execOn = true; render(); return; }
   if (e.target.id === 'exec-back') { execOn = false; render(); return; }
